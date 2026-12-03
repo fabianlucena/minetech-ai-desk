@@ -1,6 +1,7 @@
 import { addDependency } from './dependency.js';
 import { mergeFromEnv } from './utils/merge_from_env.js';
 import { deepMerge } from './utils/object.js';
+import fs from 'fs';
 
 let config = {
   port: 3000,
@@ -15,6 +16,20 @@ let config = {
   dbPass: 'password',
   dbHost: 'localhost',
   dbPort: 5432,
+
+  chunkSize: 400,
+  overlap: 80,
+
+  embed: {
+    url: 'http://localhost:11434/api/embed',
+    method: 'POST',
+    headers: {
+      'Accept': 'application/json',
+      'Content-Type': 'application/json',
+    },
+    model: 'all-minilm:latest',
+    data: 'embeddings[0]'
+  },
   
   tokenSize: 64,
   sessionExpiration: 60 * 60 * 24 * 1, // 1 day
@@ -42,6 +57,15 @@ try {
   } else {
     throw err;
   }
+}
+
+config.ragDocumentsPath ??= 'rag_documents';
+if (!config.ragDocumentsPath.startsWith('/')) {
+  config.ragDocumentsPath = process.cwd() + '/' + config.ragDocumentsPath;
+}
+
+if (!fs.existsSync(config.ragDocumentsPath)) {
+  fs.mkdirSync(config.ragDocumentsPath, { recursive: true });
 }
 
 addDependency('config', config);

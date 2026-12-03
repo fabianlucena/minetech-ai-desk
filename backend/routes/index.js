@@ -10,6 +10,8 @@ const __dirname = dirname(__filename);
 
 const router = Router();
 
+const routes = [];
+
 async function run() {
   try {
     logger.info('🛣️  Setting up routes');
@@ -25,8 +27,9 @@ async function run() {
       logger.info(`    ${endPointPath} -> ${file}`);
       const fullPath = path.join(__dirname, file);
       const fileUrl = pathToFileURL(fullPath).href;
-      const { default: routes } = await import(fileUrl);
-      router.use(endPointPath, routes);
+      const importedRoutes = await import(fileUrl);
+      routes.push(importedRoutes);
+      router.use(endPointPath, importedRoutes.default);
     }
 
     logger.info('🛣️  Routes set up successfully ✔️');
@@ -37,5 +40,13 @@ async function run() {
 }
 
 await run();
+
+export async function init() {
+  for (const route of routes) {
+    if (typeof route.init === 'function') {
+      await route.init();
+    }
+  }
+}
 
 export default router;

@@ -4,5 +4,21 @@
   },
   "search.exclude": {
     "**/node_modules": true
-  }
+  },
+  "cSpell.words": [
+    "Activable",
+    "Autorization",
+    "conname",
+    "hnsw",
+    "Inited",
+    "minetech",
+    "minilm",
+    "originalname",
+    "unban",
+    "Unban",
+    "unpdf",
+    "uuids",
+    "UUIDV",
+    "whatsapp"
+  ]
 }

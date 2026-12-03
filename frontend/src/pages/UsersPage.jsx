@@ -11,7 +11,7 @@ import { PasswordIcon } from '../components/icons';
 import SwitchField from '../components/fields/SwitchField.jsx';
 import useDataNotifications from '../services/useDataNotifications.jsx';
 
-export default function UsuariosPage() {
+export default function UsersPage() {
   const navigate = useNavigate();
   const { hasPermission } = usePermissions();
   const { addMessage, addError } = useToast();
@@ -20,10 +20,7 @@ export default function UsuariosPage() {
   const [rows, setRows] = useState([]);
   const [rowCount, setRowCount] = useState(0);
   const [includeDeleted, setIncludeDeleted] = useState(false);
-  const [paginationModel, setPaginationModel] = useState({
-    page: 0,
-    pageSize: 20
-  });
+  const [paginationModel, setPaginationModel] = useState({ page: 0, pageSize: 20 });
 
   const columns = useMemo(() => {
     const baseColumns = [
@@ -88,7 +85,7 @@ export default function UsuariosPage() {
 
   const load = useCallback(async () => {
     try {
-      const query = { ...paginationModel };
+      const query = { ...paginationModel, includeCount: true };
       if (includeDeleted) {
         query.includeDeleted = 1;
       }
@@ -111,7 +108,7 @@ export default function UsuariosPage() {
   
   useEffect(() => subscribe('users', load), [subscribe, load]);
 
-  async function deleteUserHandler({ uuid }) {
+  const deleteUserHandler = useCallback(async ({ uuid }) => {
     try {
       await deleteUser(uuid);
       addMessage('Usuario eliminado correctamente');
@@ -120,9 +117,9 @@ export default function UsuariosPage() {
       addError('Error al eliminar el usuario');
       console.error('Error al eliminar el usuario:', error);
     }
-  }
+  }, [deleteUser, addMessage, addError, load]);
 
-  async function restoreUserHandler({ uuid }) {
+  const restoreUserHandler = useCallback(async ({ uuid }) => {
     try {
       await restoreUser(uuid);
       addMessage('Usuario restaurado correctamente');
@@ -131,7 +128,7 @@ export default function UsuariosPage() {
       addError('Error al restaurar el usuario');
       console.error('Error al restaurar el usuario:', error);
     }
-  }
+  }, [restoreUser, addMessage, addError, load]);
 
   return <Grid
     title="Usuarios"

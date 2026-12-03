@@ -71,10 +71,28 @@ export function ApiProvider({
       headers['Authorization'] = authorization;
     }
 
-    if (options.json) {
-      headers['Content-Type'] = 'application/json';
-      if (options.body && typeof options.body === 'object') {
-        body = JSON.stringify(options.body);
+    if (body) {
+      let contentType = headers['Content-Type'] || headers['content-type'];
+      if (contentType !== 'multipart/form-data') {
+        for (const key in body) {
+          if (body[key] instanceof File) {
+            contentType = 'multipart/form-data';
+            break;
+          }
+        }
+      }
+
+      if (contentType === 'multipart/form-data') {
+        const formData = new FormData();
+        for (const key in body) {
+          formData.append(key, body[key]);
+        }
+        body = formData;
+      } else if (options.json) {
+        headers['Content-Type'] = 'application/json';
+        if (options.body && typeof options.body === 'object') {
+          body = JSON.stringify(options.body);
+        }
       }
     }
 
@@ -96,6 +114,34 @@ export function ApiProvider({
     });
 
     let data = res;
+
+    if (options.download) {
+      if (res.ok) {
+        let fileName = options.fileName || options.download || 'download';
+        if (fileName === true) {
+          fileName = 'download';
+          const contentDisposition = res.headers.get('content-disposition');
+          if (contentDisposition) {
+            const filenameMatch = contentDisposition.match(/filename="?([^"]+)"?/);
+            if (filenameMatch && filenameMatch[1]) {
+              fileName = filenameMatch[1];
+            }
+          }
+        }
+
+        const blob = await res.blob();
+        const url = window.URL.createObjectURL(blob);
+        const a = document.createElement('a');
+
+        a.href = url;
+        a.download = fileName || 'download';
+        document.body.appendChild(a);
+
+        a.click();
+        window.URL.revokeObjectURL(url);
+        document.body.removeChild(a);
+      }
+    }
 
     if (options.json) {
       if (res.headers.get('Content-Type')?.startsWith('application/json')) {
@@ -135,7 +181,7 @@ export function ApiProvider({
       }
     }
 
-    if (options.rowCount) {
+    if (options.query?.includeCount) {
       data = { rows: data };
       if (res.headers.has('X-Total-Count'))
         data.rowCount = parseInt(res.headers.get('X-Total-Count'), 10);
@@ -186,6 +232,13 @@ export function ApiProvider({
     });
   }, [fetchJson]);
 
+  const download = useCallback(async (service, options) => {
+    await fetch(service, {
+      ...options,
+      download: true,
+    });
+  }, [fetch]);
+
   const value = useMemo(() => ({
     urlBase, setUrlBase,
     debug, setDebug,
@@ -199,6 +252,7 @@ export function ApiProvider({
     putJson,
     deleteJson,
     patchJson,
+    download,
   }), [
     urlBase, setUrlBase,
     debug, setDebug,
@@ -212,6 +266,7 @@ export function ApiProvider({
     putJson,
     deleteJson,
     patchJson,
+    download,
   ]);
 
   return <ApiContext.Provider
