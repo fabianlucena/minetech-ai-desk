@@ -12,12 +12,13 @@ await import('./models/index.js');
 const { init: initServices } = await import('./services/index.js');
 const { init: initControllers } = await import('./controllers/index.js');
 const { init: initAdapters } = await import('./adapters/index.js');
-const routes = (await import('./routes/index.js')).default;
+const { init: initRoutes, default: routes } = await import('./routes/index.js');
 const index = path.resolve(config.webPath, 'index.html');
 
 await initServices();
 await initControllers();
 await initAdapters();
+await initRoutes();
 
 try {
   const app = express();
