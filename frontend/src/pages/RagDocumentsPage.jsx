@@ -160,7 +160,7 @@ export default function RagDocumentsPage() {
     ]}
     paginationMode="server"
     paginationModel={paginationModel}
-    onPaginationModelChange={(...args) => { setRows([]); setPaginationModel(...args); }}
+    onPaginationModelChange={(...args) => { setItems([]); setPaginationModel(...args); }}
     pageSizeOptions={[10, 20, 50, 100]}
     onReload={() => load()}
     onDelete={hasPermission('ragDocuments.delete') && deleteRagDocumentHandler}

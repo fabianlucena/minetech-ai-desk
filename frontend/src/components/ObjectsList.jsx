@@ -27,9 +27,9 @@ export default function ObjectsList({
       alignItems: 'flex-start',
     }}
   >
-    {items.map((item) => <Box
+    {items.map((item, index) => <Box
       key={getItemId(item)}
-      className={getItemClassName({item})}
+      className={getItemClassName({item, indexRelativeToCurrentPage: index})}
       display="flex"
       gap={1}
       sx={{
