@@ -192,7 +192,7 @@ export default class ModelService {
     if (!options?.where)
       throw new Error('La cláusula where es obligatoria');
 
-    const list = await this.getList(options);
+    const list = await this.getList({ ...options, limit: 1 });
     return list?.[0];
   }
 

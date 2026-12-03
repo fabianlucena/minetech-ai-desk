@@ -50,6 +50,7 @@ export default class RagDocumentProcessorService {
     let doc;
     do {
       try {
+        doc = null;
         doc = await this.ragDocumentService.getFirstOrDefault({ where: { status: 'pending' }, order: [[ 'createdAt', 'ASC' ]] });
         if (!doc)
           break;
@@ -57,13 +58,15 @@ export default class RagDocumentProcessorService {
         await this.processRagDocumentById(doc);
       } catch (err) {
         this.logger.error(`Error processing RAG documents: ${err.message}`);
-        await this.ragDocumentService.updateById(
-          doc.id,
-          {
-            status: 'error',
-            error: err.message,
-          }
-        );
+        if (doc?.id) {
+          await this.ragDocumentService.updateById(
+            doc.id,
+            {
+              status: 'error',
+              error: err.message,
+            }
+          );
+        }
       }
     } while (doc);
 

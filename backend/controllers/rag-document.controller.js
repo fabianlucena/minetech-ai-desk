@@ -43,6 +43,7 @@ export async function create(req, res) {
     const ragDocument = await ragDocumentService.create(
       {
         ...req.body,
+        filePath: undefined,
         file: {
           ...file,
           originalname: Buffer.from(file.originalname, 'latin1').toString('utf8'),

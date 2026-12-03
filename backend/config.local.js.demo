@@ -11,6 +11,11 @@ export default {
   tokenSize: 64,
   sessionExpiration: 60 * 60 * 24 * 1, // 1 day
 
+  upload: {
+    maxFileSize: 10000000,
+    maxFiles: 10,
+  },
+
   oAuth2Providers: {
     'minetech-google': {
       isEnabled: true,

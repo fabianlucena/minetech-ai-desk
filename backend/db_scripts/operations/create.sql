@@ -869,6 +869,8 @@ create table if not exists ia_desk.rag_documents (
 create index if not exists ix_ia_desk_rag_documents_status
   on ia_desk.rag_documents(status);
 
+create extension if not exists vector;
+
 create table if not exists ia_desk.rag_chunks (
     id bigserial primary key,
     uuid uuid not null default gen_random_uuid(),
