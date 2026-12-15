@@ -229,7 +229,7 @@ export default function RequestersPage() {
           hasPermission('requesters.update') && !row.deletedAt && !row.bannedAt && <GridActionsCellItem
             key="ban"
             icon={<RestartAuthenticationIcon />}
-            label="Banear"
+            label="Reiniciar autenticación"
             onClick={() => handleRestartAuthentication(row)}
           />,
           (hasPermission('requesters.ban') || hasPermission('requesters.update')) && !row.deletedAt && !row.bannedAt && <GridActionsCellItem
