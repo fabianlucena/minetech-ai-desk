@@ -1,34 +1,40 @@
-import useGlobal from './states/useGlobal.jsx';
+import { useMemo } from 'react';
+import useGlobal from './contexts/useGlobal';
 import { AboutIcon, ClientIcon, ConversationIcon, DashboardIcon, HomeIcon, 
   LoginIcon, LogoutIcon, RequesterIcon, SettingsIcon, ShiftIcon, TechnicianIcon, 
-  UsersIcon
-} from './components/icons/index.jsx';
-import Layout from './components/Layout.jsx';
-import HomePage from './pages/HomePage.jsx';
-import OAuth2CallbackPage from './pages/OAuth2CallbackPage.jsx';
-import LoginPage from './pages/LoginPage.jsx';
-import LogoutPage from './pages/LogoutPage.jsx';
-import AboutPage from './pages/AboutPage.jsx';
-import NotFoundPage from './pages/NotFoundPage.jsx';
-import DashboardPage from './pages/DashboardPage.jsx';
-import UsersPage from './pages/UsersPage.jsx';
-import UserPage from './pages/UserPage.jsx';
-import UserChangePasswordPage from './pages/UserChangePasswordPage.jsx';
-import TechniciansPage from './pages/TechniciansPage.jsx';
-import TechnicianPage from './pages/TechnicianPage.jsx';
-import ClientsPage from './pages/ClientsPage.jsx';
-import ClientPage from './pages/ClientPage.jsx';
-import RequestersPage from './pages/RequestersPage.jsx';
-import ConversationsPage from './pages/ConversationsPage.jsx';
-import ConversationMessagesPage from './pages/ConversationMessagesPage.jsx';
-import ShiftsPage from './pages/ShiftsPage.jsx';
-import SettingsPage from './pages/SettingsPage.jsx';
-import SettingPage from './pages/SettingPage.jsx';
+  TicketIcon, UsersIcon, DocumentsIcon
+} from './components/icons/index';
+import MainLayout from './layouts/MainLayout';
+import SimpleLayout from './layouts/SimpleLayout';
+import HomePage from './pages/HomePage';
+import OAuth2CallbackPage from './pages/OAuth2CallbackPage';
+import LoginPage from './pages/LoginPage';
+import LogoutPage from './pages/LogoutPage';
+import AboutPage from './pages/AboutPage';
+import NotFoundPage from './pages/NotFoundPage';
+import ErrorPage from './pages/ErrorPage';
+import DashboardPage from './pages/DashboardPage';
+import UsersPage from './pages/UsersPage';
+import UserPage from './pages/UserPage';
+import UserChangePasswordPage from './pages/UserChangePasswordPage';
+import TechniciansPage from './pages/TechniciansPage';
+import TechnicianPage from './pages/TechnicianPage';
+import ClientsPage from './pages/ClientsPage';
+import ClientPage from './pages/ClientPage';
+import RequestersPage from './pages/RequestersPage';
+import ConversationsPage from './pages/ConversationsPage';
+import ConversationMessagesPage from './pages/ConversationMessagesPage';
+import ShiftsPage from './pages/ShiftsPage';
+import SettingsPage from './pages/SettingsPage';
+import SettingPage from './pages/SettingPage';
+import TicketsPage from './pages/TicketsPage';
+import RagDocumentsPage from './pages/RagDocumentsPage';
+import RagDocumentPage from './pages/RagDocumentPage';
 
 export const allRoutes = [
   {
     path: '/',
-    element: <Layout />,
+    element: <MainLayout />,
     children: [
       {
         path: '/oauth2callback/:name/:action',
@@ -117,6 +123,14 @@ export const allRoutes = [
         condition: ({ permissions }) => permissions.includes('clients.update'),
       },
       {
+        path: '/tickets',
+        label: 'Tickets',
+        icon: <TicketIcon />,
+        menuItemOrder: 3,
+        element: <TicketsPage />,
+        condition: ({ permissions }) => permissions.includes('tickets.list'),
+      },
+      {
         path: '/requesters',
         label: 'Solicitantes',
         icon: <RequesterIcon />,
@@ -136,6 +150,29 @@ export const allRoutes = [
         path: '/conversations/:uuid/messages',
         element: <ConversationMessagesPage />,
         condition: ({ permissions }) => permissions.includes('conversationMessages.read'),
+      },
+      {
+        path: '/rag-documents',
+        label: 'Documentos',
+        icon: <DocumentsIcon />,
+        menuItemOrder: 3,
+        element: <RagDocumentsPage />,
+        condition: ({ permissions }) => permissions.includes('ragDocuments.list'),
+      },
+      {
+        path: '/rag-documents/new',
+        element: <RagDocumentPage edit={true} />,
+        condition: ({ permissions }) => permissions.includes('ragDocuments.create'),
+      },
+      {
+        path: '/rag-documents/:uuid',
+        element: <RagDocumentPage />,
+        condition: ({ permissions }) => permissions.includes('ragDocuments.read'),
+      },
+      {
+        path: '/rag-documents/:uuid/edit',
+        element: <RagDocumentPage edit={true} />,
+        condition: ({ permissions }) => permissions.includes('ragDocuments.update'),
       },
       {
         path: '/settings',
@@ -171,6 +208,10 @@ export const allRoutes = [
         condition: ({ user }) => !!user,
       },
       {
+        path: '/error',
+        element: <ErrorPage />,
+      },
+      {
         path: '*',
         element: <NotFoundPage />,
       },
@@ -182,7 +223,9 @@ export const allRoutes = [
     label: 'Ingresar',
     icon: <LoginIcon />,
     menuItemOrder: 2,
-    element: <LoginPage />,
+    element: <SimpleLayout>
+        <LoginPage />
+      </SimpleLayout>,
     condition: ({ user }) => !user,
   },
 ];
@@ -214,6 +257,6 @@ export function getFilteredRoutes(routes = allRoutes, global) {
 
 export function useRoutes() {
   const global = useGlobal();
-  const routes = getFilteredRoutes(allRoutes, global);
+  const routes = useMemo(() => getFilteredRoutes(allRoutes, global), [global]);
   return routes;
 }

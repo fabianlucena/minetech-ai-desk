@@ -7,6 +7,21 @@ export default class WhatsappService {
   constructor() {
   }
 
+  #requesterService = null;
+  get requesterService() {
+    return this.#requesterService ??= getDependency('requesterService');
+  }
+
+  #conversationService = null;
+  get conversationService() {
+    return this.#conversationService ??= getDependency('conversationService');
+  }
+
+  #settingService = null;
+  get settingService() {
+    return this.#settingService ??= getDependency('settingService');
+  }
+
   async startWebhookServer({ mode, token, challenge }) {
     logger.info('Checking WhatsApp webhook...');
   
@@ -25,6 +40,8 @@ export default class WhatsappService {
     const fromList = {};
     const allContacts = [];
 
+    const conversationMessageService = getDependency('conversationMessageService');
+
     for (const entry of entries) {
       if (!entry?.changes?.length)
         continue;
@@ -34,39 +51,52 @@ export default class WhatsappService {
           continue;
 
         const value = change.value;
-        if (!value?.messages?.length
-          || !value?.contacts?.length
-        )
+        if (!value)
           continue;
 
-        const messagesList = value.messages.filter(m => m && (m.type === 'text' || m.type === 'image' || m.type === 'document'));
-        if (!messagesList.length)
-          continue;
+        if (value.messages?.length
+          || value.contacts?.length
+        ) {
+          const messagesList = value.messages.filter(m => m && (m.type === 'text' || m.type === 'image' || m.type === 'document'));
+          if (!messagesList.length)
+            continue;
 
-        for (const message of messagesList) {
-          fromList[message.from] ??= [];
-          fromList[message.from].push(message);
-          allContacts.push(...(value.contacts || []));
+          for (const message of messagesList) {
+            fromList[message.from] ??= [];
+            fromList[message.from].push(message);
+            allContacts.push(...(value.contacts || []));
+          }
+        }
+
+        if (value.statuses?.length) {
+          for (const status of value.statuses) {
+            logger.info(`📩 Mensaje ${status.status} (externalMessageId=${status.id}, wa_id=${status.recipient_id})`);
+            const message = await conversationMessageService.getByExternalMessageId(status.id, options);
+            if (!message) {
+              logger.warn(`⚠️ No se encontró el mensaje con externalMessageId=${status.id} para actualizar su estado`);
+              continue;
+            }
+
+            const statusToUpdate = {
+              deliveredAt: status.status === 'delivered' ? new Date() : undefined,
+              readAt: status.status === 'read' ? new Date() : undefined,
+            };
+
+            await conversationMessageService.updateStatus(message, statusToUpdate, options);
+          }
         }
       }
     }
 
-    const requesterService = getDependency('requesterService');
-    const conversationService = getDependency('conversationService');
-    const conversationMessageService = getDependency('conversationMessageService');
-    const technicianService = getDependency('technicianService');
-
     for (const from in fromList) {
-      const requester = await requesterService.getByPhoneOrCreate(
+      const requester = await this.requesterService.getByPhoneOrCreate(
         from,
         () => ({ displayName: allContacts.find(c => c.wa_id === from)?.profile?.name || 'Cliente' }),
         options
       );
 
-      const conversation = await conversationService.getOpenByRequesterIdOrCreate(requester.id, {}, options);
-      await conversationService.updateLastMessageById(conversation.id, options);
+      const conversation = await this.conversationService.getOpenByRequesterIdOrCreate(requester.id, {}, options);
 
-      const conversationMessages = [];
       const messages = fromList[from];
       for (const message of messages) {
         const type = message.type;
@@ -76,7 +106,7 @@ export default class WhatsappService {
         if (type === 'text')
           text = message.text.body;
 
-        logger.info(`📩 Mensaje received from ${from}: ${text || '[media]'}`);
+        logger.debug(`📩 Mensaje received from ${from}: ${text || '[media]'}`);
 
         if (type === 'image')
           mediaId = message.image.id;
@@ -88,49 +118,12 @@ export default class WhatsappService {
         if (mediaId)
           media = await this.downloadMedia(mediaId);
 
-        const conversationMessage = await conversationMessageService.create({
-          conversationId: conversation.id,
-          senderType: 'requester',
-          senderId: requester.id,
+        await this.conversationService.addRequesterMessage({
+          conversation,
           text,
           media,
-        });
-
-        conversationMessages.push(conversationMessage);
-      }
-
-      if (requester.bannedAt) {
-        logger.warn(`❌ Ignoring message from banned requester ${from}`);
-        continue;
-      }
-
-      // Ejecutar motor RAG
-      /* const aiResponse = await ragEngine(text);
-
-      // Decisión automática
-      if (aiResponse.confidence >= 0.75) {
-        await sendWhatsAppMessage(waId, aiResponse.answer);
-        await audit('auto_response', conversation.id, aiResponse);
-
-        return;
-      } */
-
-      const technician = await technicianService.getOnDuty();
-      if (!technician) {
-        logger.error('No hay técnico de guardia');
-        continue;
-      }
-
-      for (const conversationMessage of conversationMessages) {
-        await technicianService.sendMessageById(technician.id, {
-          text: conversationMessage.text,
-          media: conversationMessage.media,
-        });
-
-        await conversationMessageService.updateById(conversationMessage.id, {
-          receiverId: technician.id,
-          receiverType: 'technician',
-          sentAt: new Date(),
+          externalMessageId: message.id,
+          requester,
         }, options);
       }
     }
@@ -173,16 +166,33 @@ export default class WhatsappService {
       text: { body }
     };
 
-    await fetch(
-      url,
-      {
-        method: 'POST',
-        body: JSON.stringify(payload),
-        headers: {
-          Authorization: `Bearer ${config.whatsapp.token}`,
-          'Content-Type': 'application/json'
-        }
+    const controller = new AbortController();
+    const id = setTimeout(() => controller.abort(), config.whatsapp.timeout);
+
+    try {
+      await fetch(
+        url,
+        {
+          signal: controller.signal,
+          method: 'POST',
+          body: JSON.stringify(payload),
+          headers: {
+            Authorization: `Bearer ${config.whatsapp.token}`,
+            'Content-Type': 'application/json'
+          },
+        },
+      );
+    } catch (err) {
+      if (err.name === 'AbortError') {
+        logger.error(`Timeout error sending message to ${to}`);
+        throw new Error('Tiempo de espera agotado al enviar el mensaje.');
       }
-    );
+
+      const message = err?.cause?.message ?? err.message;
+      logger.error(`Error sending message to ${to}: ${message}`);
+      throw new Error(message);
+    }
+
+    clearTimeout(id);
   }
 }

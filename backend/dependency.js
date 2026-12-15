@@ -1,9 +1,13 @@
 const dependencies = new Map();
 
-export function getDependency(name) {
+export function getDependency(name, defaultValue) {
   let dependency = dependencies.get(name);
-  if (!dependency)
+  if (!dependency) {
+    if (defaultValue !== undefined)
+      return defaultValue;
+    
     throw new Error(`No existe la dependencia con el nombre ${name}`);
+  }
 
   if (typeof dependency === 'function')
     dependency = dependency();
@@ -15,7 +19,7 @@ export default getDependency;
 
 export function addDependency(name, dependency) {
   if (dependencies.has(name)) {
-    throw new Error(`Dependency with name ${name} already exists`);
+    throw new Error(`Ya existe la dependencia con el nombre ${name}`);
   }
   
   dependencies.set(name, dependency);

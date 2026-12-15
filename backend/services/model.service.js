@@ -7,20 +7,52 @@ export default class ModelService {
     auditable = true,
     softDelete = true,
     allowIdForCreation = false,
-    useCreatedAt = false,
+    allowUuidForCreation = false,
+    useCreatedAt = null,
+    useCreatedById = null,
+    isActivable = false,
+    topic,
   }) {
     this.model = model;
     this.traceable = traceable;
     this.auditable = auditable;
     this.softDelete = softDelete;
     this.allowIdForCreation = allowIdForCreation;
+    this.allowUuidForCreation = allowUuidForCreation;
     this.useCreatedAt = useCreatedAt;
+    this.useCreatedById = useCreatedById;
+    this.isActivable = isActivable;
+    this.topic = topic
+      || this.model.tableName //.substring(0, 1).toLowerCase() + this.model.name.substring(1)
+      || this.constructor.name.substring(0, 1).toLowerCase() + this.constructor.name.substring(1).replace(/Service$/, '');
+  }
+
+  #settingService = null;
+  get settingService() {
+    return this.#settingService ??= getDependency('settingService');
+  }
+
+  #userService = null;
+  get userService() {
+    return this.#userService ??= getDependency('userService');
+  }
+
+  #dataNotificationService = null;
+  get dataNotificationService() {
+    return this.#dataNotificationService ??= getDependency('dataNotificationService', null);
+  }
+
+  async notifyDataChange(action, data) {
+    this.dataNotificationService?.notify({
+      action,
+      topic: this.topic,
+      ...data,
+    });
   }
 
   async getSystemUserId() {
     if (!this.systemUserId) {
-      const userService = getDependency('userService');
-      const systemUser = await userService.getFirstOrDefault({
+      const systemUser = await this.userService.getFirstOrDefault({
         attributes: ['id'],
         where: { username: 'system' },
       });
@@ -55,6 +87,9 @@ export default class ModelService {
     if (options.includeDeleted !== undefined)
       delete options.includeDeleted;
 
+    if (this.isActivable && !options.includeInactive)
+      options.where = { isActive: true, ...options.where };
+
     return options;
   }
 
@@ -69,14 +104,14 @@ export default class ModelService {
     if (data.id && !this.allowIdForCreation)
       throw new Error('El ID no debe ser proporcionado');
 
-    if (data.uuid)
+    if (data.uuid && !this.allowUuidForCreation)
       throw new Error('El UUID no debe ser proporcionado');
 
     const properties = Object.keys(data);
     const validProperties = this.validPropertiesForCreation;
     for (const prop of properties) {
       if (!validProperties.includes(prop))
-        throw new Error(`Propiedad no válida: ${prop}`);
+        throw new Error(`La propiedad "${prop}" no es válida para crear el objeto "${this.model.name}"`);
     }
 
     return data;
@@ -85,20 +120,24 @@ export default class ModelService {
   async create(data, options = {}) {
     data = await this.validateForCreation(data, options);
 
-    if (this.traceable) {
+    if (this.useCreatedAt || (this.traceable && this.useCreatedAt !== false))
       data.createdAt ??= new Date();
+
+    if (this.useCreatedById || (this.traceable && this.useCreatedById !== false))
       data.createdById ??= await this.getCurrentUserId(options);
-    } else if (this.useCreatedAt) {
-      data.createdAt ??= new Date();
-    }
 
     if (this.auditable) {
       data.updatedAt ??= new Date();
       data.updatedById ??= await this.getCurrentUserId(options);
     }
 
-    const result = await this.model.create(data, options);
-    return result.get({ plain: true });
+    let result = await this.model.create(data, options);
+    if (result && result.id)
+      result = await this.getById(result.id, options);
+
+    await this.notifyDataChange('create', { uuid: result?.uuid });
+
+    return result;
   }
 
   async bulkCreate(dataList, options) {
@@ -131,15 +170,30 @@ export default class ModelService {
       });
     }
   
-    return await this.model.bulkCreate(dataList, options);
+    const result = await this.model.bulkCreate(dataList, options);
+    
+    const changeData = {};
+    if (options.where?.uuid) {
+      const uuids = result.map(r => r.uuid);
+      if (uuids.length)
+        changeData.uuids = result.map(r => r.uuid);
+    }
+    await this.notifyDataChange('created', changeData);
+
+    return result;
+  }
+
+  async getCount(options) {
+    options = this.getModelOptions(options);
+    return await this.model.count(options);
   }
 
   async getFirstOrDefault(options) {
     if (!options?.where)
       throw new Error('La cláusula where es obligatoria');
 
-    const result = await this.model.findOne(this.getModelOptions(options));
-    return result?.get({ plain: true }) || null;
+    const list = await this.getList({ ...options, limit: 1 });
+    return list?.[0];
   }
 
   async getList(options) {
@@ -188,6 +242,19 @@ export default class ModelService {
     }
   }
 
+  async getUuidById(id, options) {
+    if (!id)
+      throw new Error('ID es obligatorio');
+
+    if (Array.isArray(id)) {
+      const rows = await this.getList({ ...options, attributes: ['uuid'], where: { ...options?.where, id } });
+      return rows.map(r => r.uuid);
+    } else {
+      const row = await this.getFirstOrDefault({ ...options, attributes: ['uuid'], where: { ...options?.where, id } });
+      return row?.uuid;
+    }
+  }
+
   get validPropertiesForUpdate() {
     return [];
   }
@@ -200,7 +267,7 @@ export default class ModelService {
     const validProperties = this.validPropertiesForUpdate;
     for (const prop of properties) {
       if (!validProperties.includes(prop))
-        throw new Error(`Propiedad no válida: ${prop}`);
+        throw new Error(`La propiedad "${prop}" no es válida para actualizar el objeto "${this.model.name}"`);
     }
 
     return data;
@@ -211,11 +278,19 @@ export default class ModelService {
 
     options = this.getModelOptions(options);
     if (this.auditable && !options.skipAudit) {
+      data = { ...data };
       data.updatedAt ??= new Date();
       data.updatedById ??= await this.getCurrentUserId(options);
     }
 
-    return await this.model.update(data, options);
+    const result = await this.model.update(data, options);
+
+    const changeData = {};
+    if (options.where?.uuid)
+      changeData.uuid = options.where.uuid;
+    await this.notifyDataChange('updated', changeData);
+
+    return result;
   }
 
   async updateByWhere(data, where, options = {}) {
@@ -251,21 +326,33 @@ export default class ModelService {
     return await this.updateById(id, data, globalOptions);
   }
 
-  async deleteByWhere(where, options) {
-    if (!where || typeof where !== 'object')
-      throw new Error('La cláusula where del objeto a eliminar es obligatoria y debe ser un objeto');
+  async delete(options) {
+    if (!options?.where || typeof options.where !== 'object')
+      throw new Error('La cláusula options.where del objeto a eliminar es obligatoria y debe ser un objeto');
 
     options = this.getModelOptions(options);
 
+    let result;
     if (this.softDelete) {
       const data = {
         deletedAt: new Date(),
         deletedById: await this.getCurrentUserId(options),
       };
-      return await this.model.update(data, { ...options, where: { ...where, ...options?.where } });
+      result = await this.model.update(data, options);
     } else {
-      return await this.model.destroy({ ...options, where: { ...where, ...options?.where } });
+      result = await this.model.destroy(options);
     }
+
+    this.notifyDataChange('deleted');
+
+    return result;
+  }
+
+  async deleteByWhere(where, options) {
+    if (!where || typeof where !== 'object')
+      throw new Error('La cláusula where del objeto a eliminar es obligatoria y debe ser un objeto');
+
+    return await this.delete({ ...options, where: { ...options?.where, ...where } });
   }
 
   async deleteById(id, options) {
@@ -305,7 +392,11 @@ export default class ModelService {
       updatedAt: new Date(),
       updatedById: await this.getCurrentUserId(options),
     };
-    return await this.model.update(data, { ...options, where: { ...where, ...options?.where } });
+    const result = await this.model.update(data, { ...options, where: { ...where, ...options?.where } });
+
+    await this.notifyDataChange('updated');
+
+    return result;
   }
 
   async restoreById(id, options) {

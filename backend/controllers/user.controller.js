@@ -1,16 +1,25 @@
 import getDependency from '../dependency.js';
 import { UserDTO } from '../dto/user.dto.js';
 import { RoleMinDTO } from '../dto/role.dto.js';
+import { getOptionsFromRequest } from './utils.js';
 
 export async function getList(req, res) {
   const userService = getDependency('userService');
-  const users = await userService.getList({
+  const rows = await userService.getList({
     includeRoles: true,
     includePassword: true,
-    includeDeleted: !!req.query.includeDeleted,
-    session: req.session,
+    ...getOptionsFromRequest(req),
   });
-  res.json(users.map(u => new UserDTO(u)));
+
+  if (req.query.includeCount) {
+    const count = await userService.getCount({
+      includeDeleted: !!req.query.includeDeleted,
+      session: req.session,
+    });
+    res.set('X-Total-Count', count.toString());
+  }
+  
+  res.json(rows.map(u => new UserDTO(u)));
 }
 
 export async function getByUuid(req, res) {

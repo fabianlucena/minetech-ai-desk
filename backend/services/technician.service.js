@@ -1,6 +1,7 @@
 import { getDependency } from '../dependency.js';
 import ModelService from './model.service.js';
 import { Op } from 'sequelize';
+import logger from '../logger.js';
 
 export default class TechnicianService extends ModelService {
   constructor() {
@@ -10,13 +11,33 @@ export default class TechnicianService extends ModelService {
     });
   }
 
+  get userModel() {
+    this._userModel ??= getDependency('userModel');
+    return this._userModel;
+  }
+
+  get userService() {
+    this._userService ??= getDependency('userService');
+    return this._userService;
+  }
+
+  get technicianDeviceService() {
+    this._technicianDeviceService ??= getDependency('technicianDeviceService');
+    return this._technicianDeviceService;
+  }
+
+  get expoNotificationAdapter() {
+    this._expoNotificationAdapter ??= getDependency('expoNotificationAdapter');
+    return this._expoNotificationAdapter;
+  }
+
   getModelOptions(options) {
     options = super.getModelOptions(options);
 
     if (options.includeUser) {
       options.include = options.include || [];
       options.include.push({
-        model: getDependency('userModel'),
+        model: this.userModel,
         as: 'user'
       });
       delete options.includeTechnician;
@@ -45,8 +66,7 @@ export default class TechnicianService extends ModelService {
 
     if (!data.id) {
       if (data.userUuid) {
-        const userService = getDependency('userService');
-        data.id = await userService.getIdByUuid(data.userUuid);
+        data.id = await this.userService.getIdByUuid(data.userUuid);
         delete data.userUuid;
       }
 
@@ -87,16 +107,14 @@ export default class TechnicianService extends ModelService {
 
   async getUsers(options) {
     if (options.skipTechnicians) {
-      const technicianModel = getDependency('technicianModel');
-      const technicians = await technicianModel.findAll({ attributes: ['id'] });
+      const technicians = await this.model.findAll({ attributes: ['id'] });
       const technicianIds = technicians.map(t => t.id);
       options.where = options.where || {};
       options.where.id = { [Op.notIn]: technicianIds };
       delete options.skipTechnicians;
     }
 
-    const userService = getDependency('userService');
-    const users = await userService.getList({...options, where: { ...options.where, role: 'technician' }});
+    const users = await this.userService.getList({...options, where: { ...options.where, role: 'technician' }});
     return users;
   }
 
@@ -105,7 +123,40 @@ export default class TechnicianService extends ModelService {
     return onDuty;
   }
 
-  async sendMessageById(/* id { text, media } */) {
-    // throw new Error('TBC - Envío de mensaje a técnico no implementado');
+  async sendMessageById(technicianId, message) {
+    logger.debug(`Sending message to technicianId=${technicianId}:`, message);
+
+    const devices = await this.technicianDeviceService.getByTechnicianId(technicianId);
+    for (const device of devices) {
+      try {
+        if (device.type === 'expo') {
+          await this.expoNotificationAdapter.sendMessage({
+            token: device.token,
+            message,
+            deactivateDevice: async () => await this.technicianDeviceService.deactivateById(device.id)
+          });
+        } else {
+          throw new Error(`Tipo de dispositivo no soportado: ${device.type}`);
+        }
+      } catch (error) {
+        logger.error(`Error sending message to deviceId=${device.id}:`, error);
+      }
+    }
+  }
+
+  async deviceRegister(data) {
+    if (!data.session)
+      throw new Error('La sesión es obligatoria');
+
+    const technician = await this.getById(data.session.userId);
+    if (!technician)
+      throw new Error('El usuario de la sesión no es un técnico');
+
+    await this.technicianDeviceService.register({
+      token: data.token,
+      type: data.type,
+      technicianId: technician.id,
+      deviceId: data.session.deviceId,
+    });
   }
 }

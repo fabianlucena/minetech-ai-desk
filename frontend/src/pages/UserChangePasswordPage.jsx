@@ -2,8 +2,8 @@ import { useState, useEffect, useCallback } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import Form from '../components/Form.jsx';
 import { TextField, PasswordField } from '../components/fields';
-import useToast from '../states/useToast.jsx';
-import { getUser, updateUserPassword } from '../services/user.service.js';
+import useToast from '../contexts/useToast';
+import useUser from '../services/useUser';
 
 const defaultData = {
   username: '',
@@ -16,6 +16,7 @@ export default function UserChangePasswordPage() {
   const navigate = useNavigate();
   const { uuid } = useParams();
   const { addInfo, addError } = useToast();
+  const { getUser, updateUserPassword } = useUser();
   const [disabled, setDisabled] = useState(false);
   const [data, setData] = useState({...defaultData});
   const [unchangedData, setUnchangedData] = useState({...defaultData});
@@ -32,10 +33,10 @@ export default function UserChangePasswordPage() {
       setData(data);
       setUnchangedData(data);
     } catch (error) {
-      addError('Error al obtener el usuario: ' + (error.data?.message || error.message || error.data?.error));
+      addError('Error al obtener el usuario: ' + (error.data?.message || error.data?.error || error.message));
       console.error('Error al obtener el usuario:', error);
     }
-  }, [uuid, addError]);
+  }, [uuid, addError, getUser]);
 
   useEffect(() => {
     if (!uuid) {

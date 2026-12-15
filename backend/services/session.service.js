@@ -8,7 +8,6 @@ export default class SessionService extends ModelService {
       model: getDependency('sessionModel'),
       softDelete: false,
     });
-    this.userService = getDependency('userService');
     this.deviceService = getDependency('deviceService');
     this.roleXUserService = getDependency('roleXUserService');
     this.permissionXRoleService = getDependency('permissionXRoleService');
@@ -93,6 +92,8 @@ export default class SessionService extends ModelService {
     session.user = user;
     session.roles = roles;
     session.permissions = permissions;
+    session.roleNames = roles.map(role => role.name);
+    session.permissionNames = permissions.map(permission => permission.name);
 
     return session;
   }

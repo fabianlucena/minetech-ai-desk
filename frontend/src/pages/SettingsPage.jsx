@@ -1,16 +1,19 @@
 import { useState, useEffect, useMemo, useCallback } from 'react';
 import Grid from '../components/Grid.jsx';
-import useToast from '../states/useToast.jsx';
-import usePermissions from '../states/usePermissions.jsx';
+import useToast from '../contexts/useToast';
+import usePermissions from '../contexts/usePermissions';
 import { formatDate } from '../utils/datetime.js';
-import { getSettings, deleteSetting, restoreSetting } from '../services/setting.service.js';
+import useSetting from '../services/useSetting';
 import SwitchField from '../components/fields/SwitchField.jsx';
+import useDataNotifications from '../services/useDataNotifications.jsx';
 
 export default function SettingsPage() {
   const { hasPermission } = usePermissions();
   const { addMessage, addError } = useToast();
+  const { getSettings, deleteSetting, restoreSetting } = useSetting();
   const [data, setData] = useState([]);
   const [includeDeleted, setIncludeDeleted] = useState(false);
+  const { subscribe } = useDataNotifications();
 
   const columns = useMemo(() => {
     const baseColumns = [
@@ -57,7 +60,16 @@ export default function SettingsPage() {
       addError('Error al obtener las configuraciones');
       console.error('Error al obtener las configuraciones:', error);
     }
-  }, [addError, includeDeleted]);
+  }, [addError, includeDeleted, getSettings]);
+  
+  useEffect(() => {
+    function reload() {
+      load();
+    }
+    reload();
+  }, [load]);
+  
+  useEffect(() => subscribe('settings', load), [subscribe, load]);
 
   async function deleteSettingHandler({ uuid }) {
     try {
@@ -80,10 +92,6 @@ export default function SettingsPage() {
       console.error('Error al restaurar la configuración:', error);
     }
   }
-
-  useEffect(() => {
-    load();
-  }, [load]);
 
   return <Grid
     title="Configuraciones"

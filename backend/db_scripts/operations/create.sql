@@ -6,6 +6,13 @@ begin
     id bigint generated always as identity primary key,
     uuid uuid not null default gen_random_uuid(),
 
+    username varchar(64) not null,
+    display_name varchar(128) not null,
+    is_active boolean not null,
+    can_login boolean not null,
+    last_login_at timestamp null,
+    email varchar(255) null,
+
     created_at timestamp not null default now(),
     created_by_id bigint not null,
 
@@ -14,13 +21,6 @@ begin
 
     deleted_at timestamp null,
     deleted_by_id bigint null,
-
-    username varchar(64) not null,
-    display_name varchar(128) not null,
-    is_active boolean not null,
-    can_login boolean not null,
-    last_login_at timestamp null,
-    email varchar(255) null,
 
     constraint uk_auth_users_uuid unique (uuid),
     constraint uk_auth_users_username unique (username),
@@ -34,19 +34,19 @@ begin
   ) then
     insert into auth.users (
       uuid,
+      username, display_name,
+      is_active, can_login, last_login_at,
       created_at, created_by_id, 
       updated_at, updated_by_id, 
-      deleted_at, deleted_by_id,
-      username, display_name,
-      is_active, can_login, last_login_at
+      deleted_at, deleted_by_id
     )
     values (
       gen_random_uuid(),
-      now(), 1,
-      now(), 1,
-      null, null,
       'system', 'System',
-      true, true, null
+      true, true, null,
+      now(), 1,
+      now(), 1,
+      null, null
     )
     on conflict (username) do nothing;
   end if;
@@ -99,6 +99,8 @@ end $$;
 create table if not exists auth.user_passwords (
   id bigint not null primary key,
 
+  password_hash varchar(256) not null,
+
   created_at timestamp not null default now(),
   created_by_id bigint not null,
 
@@ -107,8 +109,6 @@ create table if not exists auth.user_passwords (
 
   deleted_at timestamp null,
   deleted_by_id bigint null,
-
-  password_hash varchar(256) not null,
 
   constraint uk_auth_users_passwords_id unique (id),
 
@@ -141,33 +141,35 @@ begin
   ) then
     insert into auth.users (
       uuid,
-      created_at, created_by_id,
-      updated_at, updated_by_id,
       username, display_name,
-      is_active, can_login, last_login_at
+      is_active, can_login, last_login_at,
+      created_at, created_by_id,
+      updated_at, updated_by_id
     )
     values (
       gen_random_uuid(),
-      now(), 1,
-      now(), 1,
       'admin', 'Administrator',
-      true, true, null
+      true, true, null,
+      now(), 1,
+      now(), 1
     )
     on conflict (username) do nothing;
   end if;
 end $$;
 
--- Insert default admin user pasword (only if admin does not have password) 1234
+-- Insert default admin user password (only if admin does not have password) 1234
 insert into auth.user_passwords (
   id,
   password_hash,
-  created_at, updated_at, deleted_at,
-  created_by_id, updated_by_id, deleted_by_id
+  created_at, created_by_id,
+  updated_at, updated_by_id,
+  deleted_at, deleted_by_id
 )
 select admin.id, 
   '$argon2id$v=19$m=65536,t=3,p=1$hN9eEqA0ugalPrBh8RljeQ$zaQ96ZcE+UCW/BPWnpnf+2/ZKy6y0/RYo6skrg/KKH0',
-  now(), now(), null,
-  system.id, system.id, null
+  now(), system.id,
+  now(), system.id,
+  null, null
 from auth.users admin, auth.users system
 where admin.username = 'admin'
   and system.username = 'system'
@@ -178,10 +180,10 @@ create table if not exists auth.devices (
   id bigint generated always as identity primary key,
   uuid uuid not null default gen_random_uuid(),
 
+  token varchar(64) not null,
+
   created_at timestamp not null default now(),
   created_by_id bigint not null,
-
-  token varchar(64) not null,
 
   constraint uk_auth_devices_token unique (token),
 
@@ -196,9 +198,6 @@ create table if not exists auth.sessions (
   id bigint generated always as identity primary key,
   uuid uuid not null default gen_random_uuid(),
 
-  created_at timestamp not null default now(),
-  created_by_id bigint not null,
-
   authorization_token varchar(64) not null,
   expires_at timestamp not null,
   auto_login_token varchar(64) not null,
@@ -208,6 +207,9 @@ create table if not exists auth.sessions (
   user_id bigint not null,
   device_id bigint not null,
   data_json text null,
+
+  created_at timestamp not null default now(),
+  created_by_id bigint not null,
 
   constraint uk_auth_sessions_authorization_token unique (authorization_token),
 
@@ -230,6 +232,11 @@ create table if not exists auth.roles (
   id bigint generated always as identity primary key,
   uuid uuid not null default gen_random_uuid(),
 
+  name varchar(256) not null,
+  title text null,
+  description text null,
+  is_asignable boolean not null,
+
   created_at timestamp not null default now(),
   created_by_id bigint not null,
 
@@ -238,11 +245,6 @@ create table if not exists auth.roles (
 
   deleted_at timestamp null,
   deleted_by_id bigint null,
-
-  name varchar(256) not null,
-  title text null,
-  description text null,
-  is_asignable boolean not null,
 
   constraint uk_auth_roles_name unique (name),
 
@@ -424,8 +426,10 @@ insert into auth.permissions (
     ('requesters.create'),('requesters.delete'),('requesters.update'),('requesters.list'),('requesters.read'),('requesters.restore'),('requesters.ban'),('requesters.unban'),
     ('shifts.create'),('shifts.delete'),('shifts.update'),('shifts.list'),('shifts.read'),('shifts.restore'),
     ('settings.create'),('settings.delete'),('settings.update'),('settings.list'),('settings.read'),('settings.restore'),
-    ('conversations.list'),('conversations.read'),('conversations.delete'),('conversations.restore'),('conversations.close'),
-    ('conversationMessages.list'),('conversationMessages.read')
+    ('conversations.list'),('conversations.read'),('conversations.delete'),('conversations.restore'),('conversations.close'),('conversations.viewChat'),('conversations.chat'),
+    ('conversationMessages.list'),('conversationMessages.read'),
+    ('tickets.create'),('tickets.delete'),('tickets.update'),('tickets.list'),('tickets.read'),('tickets.restore'),
+    ('ragDocuments.create'),('ragDocuments.delete'),('ragDocuments.update'),('ragDocuments.list'),('ragDocuments.read'),('ragDocuments.restore'),('ragDocuments.download')
   ) as p(name)
   join auth.users system on system.username = 'system'
 on conflict (name) do nothing;
@@ -443,6 +447,25 @@ insert into auth.permissions_x_roles (
   join auth.roles r on r.name = 'admin'
 on conflict (permission_id, role_id) do nothing;
 
+insert into auth.permissions_x_roles (
+  permission_id, role_id,
+  created_at, created_by_id,
+  deleted_at, deleted_by_id
+) select
+    p.id, r.id,
+    now(), system.id,
+    null, null
+  from auth.permissions p
+  join auth.users system on system.username = 'system'
+  join auth.roles r on r.name = 'technician'
+  where p.name in(
+    'conversations.list','conversations.read','conversations.chat','conversationMessages.read',
+    'ragDocuments.create','ragDocuments.delete','ragDocuments.update','ragDocuments.list','ragDocuments.read','ragDocuments.restore','ragDocuments.download'
+  )
+on conflict (permission_id, role_id) do nothing;
+
+---------------------------------------------------------------------------
+
 -- Schema  ia_desk
 create schema if not exists ia_desk;
 
@@ -451,6 +474,10 @@ create table if not exists ia_desk.settings(
     id bigint generated always as identity primary key,
     uuid uuid not null default gen_random_uuid(),
 
+    key text not null,
+    value jsonb null,
+    description text null,
+
     created_at timestamp not null default now(),
     created_by_id bigint not null,
 
@@ -459,29 +486,36 @@ create table if not exists ia_desk.settings(
 
     deleted_at timestamp null,
     deleted_by_id bigint null,
-
-    key text not null,
-    value jsonb null,
-    description text null,
     
     constraint uk_ia_desk_settings_uuid unique (uuid),
     constraint uk_ia_desk_settings_key unique (key),
     
-    constraint uk_ia_desk_settings_created_by_id foreign key (created_by_id)
+    constraint fk_ia_desk_settings_created_by_id foreign key (created_by_id)
       references auth.users(id) on delete restrict,
     
-    constraint uk_ia_desk_settings_updated_by_id foreign key (updated_by_id)
+    constraint fk_ia_desk_settings_updated_by_id foreign key (updated_by_id)
       references auth.users(id) on delete restrict,
     
-    constraint uk_ia_desk_settings_deleted_by_id foreign key (deleted_by_id)
+    constraint fk_ia_desk_settings_deleted_by_id foreign key (deleted_by_id)
       references auth.users(id) on delete restrict
 );
+
+insert into ia_desk.settings (created_by_id,updated_by_id,"key","description",value)
+	values 
+    (1,1,'failedAuthBlockedTime','Tiempo de bloqueo (hh:mm:ss) para un solicitante que falló en la autentificación','"1:00:00"'::jsonb),
+    (1,1,'maxFailedAuthAttempts','Número máximo de intentos de autentificación permitidos al solicitante, antes de bloquearlo','3'::jsonb),
+    (1,1,'authenticationExpirationDays','Tiempo (dd hh:mm:ss) en que un solicitante puede realizar consultas antes de solicitar su autentificación nuevamente','"60 00:00:00"'::jsonb)
+on conflict ("key") do nothing;
 
 -- Table technicians
 create table if not exists ia_desk.technicians(
     id bigint primary key,
     uuid uuid not null default gen_random_uuid(),
 
+    phone varchar(64) not null,
+    is_active boolean not null,
+    color varchar(10) null,
+
     created_at timestamp not null default now(),
     created_by_id bigint not null,
 
@@ -490,25 +524,20 @@ create table if not exists ia_desk.technicians(
 
     deleted_at timestamp null,
     deleted_by_id bigint null,
-
-    phone varchar(64) not null,
-    is_active boolean not null,
-    color varchar(10) null,
   
     constraint uk_ia_desk_technicians_id unique (id),
-    
     constraint uk_ia_desk_technicians_uuid unique (uuid),
     
-    constraint uk_ia_desk_technicians_id foreign key (id)
+    constraint fk_ia_desk_technicians_user_id foreign key (id)
       references auth.users(id) on delete restrict,
     
-    constraint uk_ia_desk_technicians_created_by_id foreign key (created_by_id)
+    constraint fk_ia_desk_technicians_created_by_id foreign key (created_by_id)
       references auth.users(id) on delete restrict,
     
-    constraint uk_ia_desk_technicians_updated_by_id foreign key (updated_by_id)
+    constraint fk_ia_desk_technicians_updated_by_id foreign key (updated_by_id)
       references auth.users(id) on delete restrict,
     
-    constraint uk_ia_desk_technicians_deleted_by_id foreign key (deleted_by_id)
+    constraint fk_ia_desk_technicians_deleted_by_id foreign key (deleted_by_id)
       references auth.users(id) on delete restrict
 );
 
@@ -517,6 +546,13 @@ create table if not exists ia_desk.clients(
     id bigint generated always as identity primary key,
     uuid uuid not null default gen_random_uuid(),
 
+    name varchar(128) not null,
+    code varchar(128) not null,
+    access_code varchar(64) not null,
+    is_active boolean not null,
+    status varchar(64) not null,
+    next_ticket_number int default 1 not null,
+
     created_at timestamp not null default now(),
     created_by_id bigint not null,
 
@@ -525,24 +561,18 @@ create table if not exists ia_desk.clients(
 
     deleted_at timestamp null,
     deleted_by_id bigint null,
-
-    name varchar(128) not null,
-    code varchar(128) not null,
-    token varchar(64) not null,
-    is_active boolean not null,
-    status varchar(64) not null,
     
     constraint uk_ia_desk_clients_uuid unique (uuid),
     constraint uk_ia_desk_clients_name unique (name),
-    constraint uk_ia_desk_clients_token unique (token),
+    constraint uk_ia_desk_clients_access_code unique (access_code),
     
-    constraint uk_ia_desk_clients_created_by_id foreign key (created_by_id)
+    constraint fk_ia_desk_clients_created_by_id foreign key (created_by_id)
       references auth.users(id) on delete restrict,
     
-    constraint uk_ia_desk_clients_updated_by_id foreign key (updated_by_id)
+    constraint fk_ia_desk_clients_updated_by_id foreign key (updated_by_id)
       references auth.users(id) on delete restrict,
     
-    constraint uk_ia_desk_clients_deleted_by_id foreign key (deleted_by_id)
+    constraint fk_ia_desk_clients_deleted_by_id foreign key (deleted_by_id)
       references auth.users(id) on delete restrict
 );
 
@@ -550,15 +580,6 @@ create table if not exists ia_desk.clients(
 create table if not exists ia_desk.requesters(
     id bigint generated always as identity primary key,
     uuid uuid not null default gen_random_uuid(),
-
-    created_at timestamp not null default now(),
-    created_by_id bigint not null,
-
-    updated_at timestamp not null default now(),
-    updated_by_id bigint not null,
-
-    deleted_at timestamp null,
-    deleted_by_id bigint null,
     
     client_id bigint null,
 
@@ -570,30 +591,11 @@ create table if not exists ia_desk.requesters(
     banned_at timestamp null,
     banned_by_id bigint null,
     ban_reason text null,
-    
-    constraint uk_ia_desk_requesters_uuid unique (uuid),
-    constraint uk_ia_desk_requesters_phone unique (phone),
-    
-    constraint uk_ia_desk_requesters_client_id foreign key (client_id)
-      references ia_desk.clients(id) on delete restrict,
-    
-    constraint uk_ia_desk_requesters_created_by_id foreign key (created_by_id)
-      references auth.users(id) on delete restrict,
-    
-    constraint uk_ia_desk_requesters_updated_by_id foreign key (updated_by_id)
-      references auth.users(id) on delete restrict,
-    
-    constraint uk_ia_desk_requesters_deleted_by_id foreign key (deleted_by_id)
-      references auth.users(id) on delete restrict,
-    
-    constraint uk_ia_desk_requesters_banned_by_id foreign key (banned_by_id)
-      references auth.users(id) on delete restrict
-);
-
--- Table shifts
-create table if not exists ia_desk.shifts(
-    id bigint generated always as identity primary key,
-    uuid uuid not null default gen_random_uuid(),
+    authenticated_at timestamp null,
+    auth_state varchar(64) null,
+    failed_auth_attempts int null,
+    last_failed_auth_attempt_at timestamp null,
+    authentication_expires_at timestamp null,
 
     created_at timestamp not null default now(),
     created_by_id bigint not null,
@@ -604,24 +606,57 @@ create table if not exists ia_desk.shifts(
     deleted_at timestamp null,
     deleted_by_id bigint null,
     
+    constraint uk_ia_desk_requesters_uuid unique (uuid),
+    constraint uk_ia_desk_requesters_phone unique (phone),
+    
+    constraint fk_ia_desk_requesters_client_id foreign key (client_id)
+      references ia_desk.clients(id) on delete restrict,
+    
+    constraint fk_ia_desk_requesters_created_by_id foreign key (created_by_id)
+      references auth.users(id) on delete restrict,
+    
+    constraint fk_ia_desk_requesters_updated_by_id foreign key (updated_by_id)
+      references auth.users(id) on delete restrict,
+    
+    constraint fk_ia_desk_requesters_deleted_by_id foreign key (deleted_by_id)
+      references auth.users(id) on delete restrict,
+    
+    constraint fk_ia_desk_requesters_banned_by_id foreign key (banned_by_id)
+      references auth.users(id) on delete restrict
+);
+
+-- Table shifts
+create table if not exists ia_desk.shifts(
+    id bigint generated always as identity primary key,
+    uuid uuid not null default gen_random_uuid(),
+    
     technician_id bigint not null,
 
     type varchar(64) not null,
     start timestamp not null,
     "end" timestamp not null,
+
+    created_at timestamp not null default now(),
+    created_by_id bigint not null,
+
+    updated_at timestamp not null default now(),
+    updated_by_id bigint not null,
+
+    deleted_at timestamp null,
+    deleted_by_id bigint null,
     
     constraint uk_ia_desk_shifts_uuid unique (uuid),
     
-    constraint uk_ia_desk_shifts_technician_id foreign key (technician_id)
+    constraint fk_ia_desk_shifts_technician_id foreign key (technician_id)
       references ia_desk.technicians(id) on delete restrict,
     
-    constraint uk_ia_desk_shifts_created_by_id foreign key (created_by_id)
+    constraint fk_ia_desk_shifts_created_by_id foreign key (created_by_id)
       references auth.users(id) on delete restrict,
     
-    constraint uk_ia_desk_shifts_updated_by_id foreign key (updated_by_id)
+    constraint fk_ia_desk_shifts_updated_by_id foreign key (updated_by_id)
       references auth.users(id) on delete restrict,
     
-    constraint uk_ia_desk_shifts_deleted_by_id foreign key (deleted_by_id)
+    constraint fk_ia_desk_shifts_deleted_by_id foreign key (deleted_by_id)
       references auth.users(id) on delete restrict
 );
 
@@ -631,10 +666,6 @@ create table if not exists ia_desk.conversations(
     uuid uuid not null default gen_random_uuid(),
 
     created_at timestamp null,
-
-    deleted_at timestamp null,
-    deleted_by_id bigint null,
-
     requester_id bigint not null,
     client_id bigint null,
     last_message_at timestamp null,
@@ -642,18 +673,21 @@ create table if not exists ia_desk.conversations(
     closed_at timestamp null,
     closed_by_id bigint null,
 
+    deleted_at timestamp null,
+    deleted_by_id bigint null,
+
     constraint uk_ia_desk_conversations_uuid unique (uuid),
     
-    constraint uk_ia_desk_conversations_requester_id foreign key (requester_id)
+    constraint fk_ia_desk_conversations_requester_id foreign key (requester_id)
       references ia_desk.requesters(id) on delete restrict,
     
-    constraint uk_ia_desk_conversations_client_id foreign key (client_id)
+    constraint fk_ia_desk_conversations_client_id foreign key (client_id)
       references ia_desk.clients(id) on delete restrict,
     
-    constraint uk_ia_desk_conversations_deleted_by_id foreign key (deleted_by_id)
+    constraint fk_ia_desk_conversations_deleted_by_id foreign key (deleted_by_id)
       references auth.users(id) on delete restrict,
     
-    constraint uk_ia_desk_conversations_closed_by_id foreign key (closed_by_id)
+    constraint fk_ia_desk_conversations_closed_by_id foreign key (closed_by_id)
       references auth.users(id) on delete restrict
 );
 
@@ -662,41 +696,50 @@ create table if not exists ia_desk.conversation_messages(
     id bigint generated always as identity primary key,
     uuid uuid not null default gen_random_uuid(),
 
+    created_at timestamp not null default now(),
+
+    conversation_id bigint not null,
+    "text" text null,
+    media bytea null,
+    external_message_id varchar(255) null,
+
+    sender_type varchar(64) not null,
+    sender_id bigint null,
+    receiver_type varchar(64) null,
+    receiver_id bigint null,
+
+    received_at timestamp not null default now(),
+    sent_at timestamp null,
+    delivered_at timestamp null,
+    read_at timestamp null,
+    failed_at timestamp null,
+    failure_reason text null,
+    reply_to_id bigint NULL,
+
+    updated_at timestamp null,
+    updated_by_id bigint null,
     deleted_at timestamp null,
     deleted_by_id bigint null,
 
-    received_at timestamp not null default now(),
-    conversation_id bigint not null,
-    sender_type varchar(64) not null,
-    sender_id bigint not null,
-    "text" text null,
-    media bytea null,
-    receiver_type varchar(64) null,
-    receiver_id bigint null,
-    sent_at timestamp null,
-
     constraint uk_ia_desk_conversation_messages_uuid unique (uuid),
     
-    constraint uk_ia_desk_conversation_messages_conversation_id foreign key (conversation_id)
+    constraint fk_ia_desk_conversation_messages_conversation_id foreign key (conversation_id)
       references ia_desk.conversations(id) on delete restrict,
 
-    constraint uk_ia_desk_conversation_messages_deleted_by_id foreign key (deleted_by_id)
-      references auth.users(id) on delete restrict
+    constraint fk_ia_desk_conversation_messages_updated_by_id foreign key (updated_by_id)
+      references auth.users(id) on delete restrict,
+
+    constraint fk_ia_desk_conversation_messages_deleted_by_id foreign key (deleted_by_id)
+      references auth.users(id) on delete restrict,
+
+    constraint fk_ia_desk_conversation_messages_reply_to_id foreign key (reply_to_id)
+      references  ia_desk.conversation_messages(id)
 );
 
 -- Table tickets
 create table if not exists ia_desk.tickets(
     id bigint generated always as identity primary key,
     uuid uuid not null default gen_random_uuid(),
-
-    created_at timestamp not null default now(),
-    created_by_id bigint not null,
-
-    updated_at timestamp not null default now(),
-    updated_by_id bigint not null,
-
-    deleted_at timestamp null,
-    deleted_by_id bigint null,
     
     code varchar(16) not null,
     conversation_id bigint null,
@@ -707,34 +750,146 @@ create table if not exists ia_desk.tickets(
     status varchar(64) not null,
     parent_ticket_id bigint null,
     resolved_at timestamp null,
+
+    created_at timestamp not null default now(),
+    created_by_id bigint not null,
+
+    updated_at timestamp not null default now(),
+    updated_by_id bigint not null,
+
+    deleted_at timestamp null,
+    deleted_by_id bigint null,
     
     constraint uk_ia_desk_tickets_code unique (code),
     constraint uk_ia_desk_tickets_uuid unique (uuid),
     
-    constraint uk_ia_desk_tickets_conversation_id foreign key (conversation_id)
+    constraint fk_ia_desk_tickets_conversation_id foreign key (conversation_id)
       references ia_desk.conversations(id) on delete restrict,
     
-    constraint uk_ia_desk_tickets_client_id foreign key (client_id)
+    constraint fk_ia_desk_tickets_client_id foreign key (client_id)
       references ia_desk.clients(id) on delete restrict,
     
-    constraint uk_ia_desk_tickets_requester_id foreign key (requester_id)
+    constraint fk_ia_desk_tickets_requester_id foreign key (requester_id)
       references ia_desk.requesters(id) on delete restrict,
     
-    constraint uk_ia_desk_tickets_technician_id foreign key (technician_id)
+    constraint fk_ia_desk_tickets_technician_id foreign key (technician_id)
       references ia_desk.technicians(id) on delete restrict,
     
-    constraint uk_ia_desk_tickets_shift_id foreign key (shift_id)
+    constraint fk_ia_desk_tickets_shift_id foreign key (shift_id)
       references ia_desk.shifts(id) on delete restrict,
     
-    constraint uk_ia_desk_tickets_parent_ticket_id foreign key (parent_ticket_id)
+    constraint fk_ia_desk_tickets_parent_ticket_id foreign key (parent_ticket_id)
       references ia_desk.tickets(id) on delete restrict,
     
-    constraint uk_ia_desk_tickets_created_by_id foreign key (created_by_id)
+    constraint fk_ia_desk_tickets_created_by_id foreign key (created_by_id)
       references auth.users(id) on delete restrict,
     
-    constraint uk_ia_desk_tickets_updated_by_id foreign key (updated_by_id)
+    constraint fk_ia_desk_tickets_updated_by_id foreign key (updated_by_id)
       references auth.users(id) on delete restrict,
     
-    constraint uk_ia_desk_tickets_deleted_by_id foreign key (deleted_by_id)
+    constraint fk_ia_desk_tickets_deleted_by_id foreign key (deleted_by_id)
       references auth.users(id) on delete restrict
 );
+
+-- Table technician_devices
+create table if not exists ia_desk.technician_devices(
+    id bigint generated always as identity primary key,
+    uuid uuid not null default gen_random_uuid(),
+
+    is_active boolean not null default true,
+    technician_id bigint not null,
+    device_id bigint not null,
+    token text not null,
+    type text not null,
+
+    created_at timestamp not null default now(),
+    created_by_id bigint not null,
+
+    updated_at timestamp not null default now(),
+    updated_by_id bigint not null,
+
+    deleted_at timestamp null,
+    deleted_by_id bigint null,
+    
+    constraint uk_ia_desk_technician_devices_uuid unique (uuid),
+    constraint uk_ia_desk_technician_devices_token unique (token),
+    
+    constraint fk_ia_desk_technician_devices_technician_id foreign key (technician_id)
+      references ia_desk.technicians(id) on delete restrict,
+    
+    constraint fk_ia_desk_technician_devices_device_id foreign key (device_id)
+      references auth.devices(id) on delete restrict,
+    
+    constraint fk_ia_desk_technician_devices_created_by_id foreign key (created_by_id)
+      references auth.users(id) on delete restrict,
+    
+    constraint fk_ia_desk_technician_devices_updated_by_id foreign key (updated_by_id)
+      references auth.users(id) on delete restrict,
+    
+    constraint fk_ia_desk_technician_devices_deleted_by_id foreign key (deleted_by_id)
+      references auth.users(id) on delete restrict
+);
+
+create table if not exists ia_desk.rag_documents (
+    id bigserial primary key,
+    uuid uuid not null default gen_random_uuid(),
+
+    is_active boolean not null,
+
+    file_name varchar(255) not null,
+    file_path text not null,
+    mime_type varchar(100) not null,
+    file_size bigint not null,
+    checksum varchar(128) not null,
+    status varchar(50) not null,
+    error text null,
+
+    created_at timestamp not null default current_timestamp,
+    created_by_id bigint not null,
+
+    updated_at timestamp not null default current_timestamp,
+    updated_by_id bigint not null,
+
+    deleted_at timestamp null,
+    deleted_by_id bigint null,
+
+    constraint uk_ia_desk_rag_documents_uuid unique (uuid),
+    constraint uk_ia_desk_rag_documents_checksum unique (checksum),
+
+    constraint fk_ia_desk_rag_documents_created_by_id foreign key (created_by_id)
+      references auth.users(id) on delete restrict,
+    
+    constraint fk_ia_desk_rag_documents_updated_by_id foreign key (updated_by_id)
+      references auth.users(id) on delete restrict,
+    
+    constraint fk_ia_desk_rag_documents_deleted_by_id foreign key (deleted_by_id)
+      references auth.users(id) on delete restrict
+);
+
+create index if not exists ix_ia_desk_rag_documents_status
+  on ia_desk.rag_documents(status);
+
+create extension if not exists vector;
+
+create table if not exists ia_desk.rag_chunks (
+    id bigserial primary key,
+    uuid uuid not null default gen_random_uuid(),
+
+    document_id bigint not null,
+    index int not null,
+    content text not null,
+    embedding vector(384),
+    metadata jsonb default '{}'::jsonb,
+
+    created_at timestamp not null default current_timestamp,
+    
+    constraint fk_ia_desk_rag_chunks_document_id foreign key (document_id)
+      references ia_desk.rag_documents(id) on delete cascade
+);
+
+create index if not exists ix_ia_desk_rag_chunks_embedding_hnsw
+  on ia_desk.rag_chunks
+  using hnsw (embedding vector_cosine_ops);
+
+create index if not exists ix_ia_desk_rag_chunks_document_id
+  on ia_desk.rag_chunks(document_id);

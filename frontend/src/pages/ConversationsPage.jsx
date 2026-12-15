@@ -3,20 +3,23 @@ import Grid from '../components/Grid.jsx';
 import { GridActionsCellItem } from '@mui/x-data-grid';
 import { CloseIcon, ConversationsMessageIcon } from '../components/icons';
 import { useNavigate } from 'react-router-dom';
-import useToast from '../states/useToast.jsx';
-import usePermissions from '../states/usePermissions.jsx';
+import useToast from '../contexts/useToast';
+import usePermissions from '../contexts/usePermissions';
 import { formatDate } from '../utils/datetime.js';
-import { getConversations, deleteConversation, restoreConversation, closeConversation } from '../services/conversation.service.js';
+import useConversation from '../services/useConversation';
 import SwitchField from '../components/fields/SwitchField.jsx';
 import ConfirmDialog from '../components/dialogs/ConfirmDialog.jsx';
+import useDataNotifications from '../services/useDataNotifications.jsx';
 
 export default function ConversationsPage() {
   const navigate = useNavigate();
   const { hasPermission } = usePermissions();
   const { addMessage, addError } = useToast();
+  const { getConversations, deleteConversation, restoreConversation, closeConversation } = useConversation();
   const [data, setData] = useState([]);
   const [includeDeleted, setIncludeDeleted] = useState(false);
   const [confirmDialog, setConfirmDialog] = useState({});
+  const { subscribe } = useDataNotifications();
 
   const columns = useMemo(() => {
     const baseColumns = [
@@ -72,7 +75,16 @@ export default function ConversationsPage() {
       addError('Error al obtener las conversaciones');
       console.error('Error al obtener las conversaciones:', error);
     }
-  }, [includeDeleted, addError]);
+  }, [includeDeleted, addError, getConversations]);
+
+  useEffect(() => {
+    function reload() {
+      load();
+    }
+    reload();
+  }, [load]);
+
+  useEffect(() => subscribe('conversations', load), [subscribe, load]);
 
   async function deleteConversationHandler({ uuid }) {
     try {
@@ -95,8 +107,6 @@ export default function ConversationsPage() {
       console.error('Error al restaurar la conversación:', error);
     }
   }
-
-  useEffect(() => { load(); }, [load]);
 
   async function closeConversationHandler({ uuid }) {
     setConfirmDialog({

@@ -8,7 +8,6 @@ export default class DeviceService extends ModelService {
       model: getDependency('deviceModel'),
       softDelete: false,
     });
-    this.userService = getDependency('userService');
     this.config = getDependency('config');
   }
 
@@ -28,10 +27,10 @@ export default class DeviceService extends ModelService {
   }
 
   async getOrCreateByToken(token) {
-    if (!token)
-      throw new Error('El token de dispositivo es obligatorio');
+    let device;
+    if (token)
+      device = await this.getByToken(token);
 
-    let device = await this.getByToken(token);
     if (!device)
       device = await this.create({ token });
 
@@ -39,9 +38,6 @@ export default class DeviceService extends ModelService {
   }
 
   async getIdOrCreateByToken(token) {
-    if (!token)
-      throw new Error('El token de dispositivo es obligatorio');
-
     let device = await this.getOrCreateByToken(token);
     return device.id;
   }

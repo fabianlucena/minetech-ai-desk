@@ -2,8 +2,8 @@ import { useState, useEffect, useCallback } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import Form from '../components/Form.jsx';
 import { TextField, SelectField, SwitchField, ColorField } from '../components/fields/index.jsx';
-import useToast from '../states/useToast.jsx';
-import { getTechnician, updateTechnician, createTechnician, getTechnicianUsers } from '../services/technician.service.js';
+import useToast from '../contexts/useToast';
+import useTechnician from '../services/useTechnician';
 
 const defaultData = {
   userUuid: '',
@@ -15,6 +15,7 @@ export default function TechnicianPage() {
   const navigate = useNavigate();
   const { uuid } = useParams();
   const { addInfo, addError } = useToast();
+  const { getTechnician, createTechnician, updateTechnician, getTechnicianUsers } = useTechnician();
   const [disabled, setDisabled] = useState(false);
   const [data, setData] = useState({...defaultData});
   const [unchangedData, setUnchangedData] = useState({...defaultData});
@@ -29,10 +30,10 @@ export default function TechnicianPage() {
     try {
       setTechnicianUsers(await getTechnicianUsers({ query: { skipTechnicians: true }}));
     } catch (error) {
-      addError('Error al obtener los usuarios técnicos: ' + (error.data?.message || error.message || error.data?.error));
+      addError('Error al obtener los usuarios técnicos: ' + (error.data?.message || error.data?.error || error.message));
       console.error('Error al obtener los usuarios técnicos:', error);
     }
-  }, [addError]);
+  }, [addError, getTechnicianUsers]);
 
   const load = useCallback(async () => {
     try {
@@ -44,10 +45,10 @@ export default function TechnicianPage() {
       setData(data);
       setUnchangedData(data);
     } catch (error) {
-      addError('Error al obtener el técnico: ' + (error.data?.message || error.message || error.data?.error));
+      addError('Error al obtener el técnico: ' + (error.data?.message || error.data?.error || error.message));
       console.error('Error al obtener el técnico:', error);
     }
-  }, [uuid, addError]);
+  }, [uuid, addError, getTechnician]);
 
   useEffect(() => {
     loadTechnicianUsers();
@@ -88,10 +89,10 @@ export default function TechnicianPage() {
     } catch (error) {
       if (uuid) {
         console.error('Error al actualizar técnico:', error);
-        addError('Error al actualizar técnico: ' + (error.data?.message || error.message || error.data?.error));
+        addError('Error al actualizar técnico: ' + (error.data?.message || error.data?.error || error.message));
       } else {
         console.error('Error al crear técnico:', error);
-        addError('Error al crear técnico: ' + (error.data?.message || error.message || error.data?.error));
+        addError('Error al crear técnico: ' + (error.data?.message || error.data?.error || error.message));
       }
     }
     setDisabled(false);

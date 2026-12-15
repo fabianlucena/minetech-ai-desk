@@ -2,8 +2,8 @@ import { useState, useEffect, useCallback } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import Form from '../components/Form.jsx';
 import { TextField, SwitchField, ChippedCheckboxSelectField } from '../components/fields/index.jsx';
-import useToast from '../states/useToast.jsx';
-import { getClient, getStatus, updateClient, createClient } from '../services/client.service.js';
+import useToast from '../contexts/useToast';
+import useClient from '../services/useClient';
 import { generateClientIdentifiers } from '../utils/client.js';
 import RenewButton from '../components/buttons/renew.button.jsx';
 
@@ -19,6 +19,7 @@ export default function ClientPage() {
   const navigate = useNavigate();
   const { uuid } = useParams();
   const { addInfo, addError } = useToast();
+  const { getClient, getStatus, updateClient, createClient } = useClient();
   const [disabled, setDisabled] = useState(false);
   const [data, setData] = useState({...defaultData});
   const [unchangedData, setUnchangedData] = useState({...defaultData});
@@ -36,7 +37,7 @@ export default function ClientPage() {
       addError('Error al obtener los estados');
       console.error('Error al obtener los estados:', error);
     }
-  }, [addError]);
+  }, [addError, getStatus]);
 
   const load = useCallback(async () => {
     try {
@@ -51,26 +52,29 @@ export default function ClientPage() {
       addError('Error al obtener el cliente');
       console.error('Error al obtener el cliente:', error);
     }
-  }, [addError, uuid]);
+  }, [addError, uuid, getClient]);
 
   useEffect(() => {
-    loadStatus();
+    function _load() {
+      loadStatus();
 
-    if (uuid) {
-      setFormConfig({
-        title: 'Editar cliente',
-        description: 'Modifique los datos del cliente',
-        disabledMessage: 'Actualizando cliente...',
-      });
+      if (uuid) {
+        setFormConfig({
+          title: 'Editar cliente',
+          description: 'Modifique los datos del cliente',
+          disabledMessage: 'Actualizando cliente...',
+        });
 
-      load();
-    } else {
-      setFormConfig({
-        title: 'Crear nuevo cliente',
-        description: 'Por favor, ingrese los datos del nuevo cliente',
-        disabledMessage: 'Creando cliente...',
-      });
+        load();
+      } else {
+        setFormConfig({
+          title: 'Crear nuevo cliente',
+          description: 'Por favor, ingrese los datos del nuevo cliente',
+          disabledMessage: 'Creando cliente...',
+        });
+      }
     }
+    _load();
   }, [uuid, loadStatus, load]);
 
   async function onSubmit() {
@@ -94,24 +98,28 @@ export default function ClientPage() {
     } catch (error) {
       if (uuid) {
         console.error('Error al actualizar cliente:', error);
-        addError('Error al actualizar cliente: ' + (error.data?.message || error.message || error.data?.error));
+        addError('Error al actualizar cliente: ' + (error.data?.message || error.data?.error || error.message));
       } else {
         console.error('Error al crear cliente:', error);
-        addError('Error al crear cliente: ' + (error.data?.message || error.message || error.data?.error));
+        addError('Error al crear cliente: ' + (error.data?.message || error.data?.error || error.message));
       }
     }
     setDisabled(false);
   }
 
   useEffect(() => {
-    let { code, accessCode } = generateClientIdentifiers(data.name);
-    if (accessCode.substring(0, 3) === data.accessCode.substring(0, 3))
-      accessCode = data.accessCode;
+    function exec() {
+      let { code, accessCode } = generateClientIdentifiers(data.name);
+      if (accessCode.substring(0, 3) === data.accessCode.substring(0, 3))
+        accessCode = data.accessCode;
 
-    if (code === data.code && accessCode === data.accessCode)
-      return;
+      if (code === data.code && accessCode === data.accessCode)
+        return;
 
-    setData({...data, code, accessCode});
+      setData({...data, code, accessCode});
+    }
+
+    exec();
   }, [data]);
 
   function getValidationError() {

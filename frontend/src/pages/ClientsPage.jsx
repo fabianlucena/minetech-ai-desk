@@ -1,18 +1,21 @@
 import { useState, useEffect, useMemo, useCallback } from 'react';
 import Grid from '../components/Grid.jsx';
-import useToast from '../states/useToast.jsx';
-import usePermissions from '../states/usePermissions.jsx';
+import useToast from '../contexts/useToast';
+import usePermissions from '../contexts/usePermissions';
 import { formatDate } from '../utils/datetime.js';
-import { getClients, deleteClient, restoreClient, getStatus } from '../services/client.service.js';
+import useClient from '../services/useClient';
 import SwitchField from '../components/fields/SwitchField.jsx';
+import useDataNotifications from '../services/useDataNotifications.jsx';
 
 export default function ClientsPage() {
   const { hasPermission } = usePermissions();
   const { addMessage, addError } = useToast();
+  const { getClients, getStatus, deleteClient, restoreClient } = useClient();
   const [data, setData] = useState([]);
   const [includeDeleted, setIncludeDeleted] = useState(false);
   const [showAccessCode, setShowAccessCode] = useState(false);
   const [status, setStatus] = useState([]);
+  const { subscribe } = useDataNotifications();
 
   const getStatusNameByValue = useCallback((value) => {
     return status.find(s => s.value === value)?.name ?? value;
@@ -40,12 +43,18 @@ export default function ClientsPage() {
         field: 'isActive',
         headerName: 'Activo',
         renderCell: ({value}) => value ? '✔️' : '❌',
+        width: 60,
       },
       {
         field: 'status',
         headerName: 'Estado',
         renderCell: ({value}) => getStatusNameByValue(value),
-        flex: 1,
+        width: 70,
+      },
+      {
+        field: 'nextTicketNumber',
+        headerName: 'Ticket',
+        width: 60,
       },
       {
         field: 'deletedAt',
@@ -72,7 +81,16 @@ export default function ClientsPage() {
       addError('Error al obtener los clientes');
       console.error('Error al obtener los clientes:', error);
     }
-  }, [includeDeleted, addError]);
+  }, [includeDeleted, addError, getClients]);
+
+  useEffect(() => {
+    function reload() {
+      load();
+    }
+    reload();
+  }, [load]);
+
+  useEffect(() => subscribe('clients', load), [subscribe, load]);
 
   const loadStatus = useCallback(async () => {
     try {
@@ -82,7 +100,14 @@ export default function ClientsPage() {
       addError('Error al obtener los estados');
       console.error('Error al obtener los estados:', error);
     }
-  }, [addError]);
+  }, [addError, getStatus]);
+
+  useEffect(() => {
+    function reload() {
+      loadStatus();
+    }
+    reload();
+  }, [loadStatus]);
 
   async function deleteClientHandler({ uuid }) {
     try {
@@ -105,9 +130,6 @@ export default function ClientsPage() {
       console.error('Error al restaurar el cliente:', error);
     }
   }
-
-  useEffect(() => { loadStatus(); }, [loadStatus]);
-  useEffect(() => { load(); }, [load]);
 
   return <Grid
     title="Clientes"

@@ -35,7 +35,11 @@ export default class ClientService extends ModelService {
   }
 
   get validPropertiesForCreation() {
-    return ['name', 'code', 'accessCode', 'isActive', 'status'];
+    return ['name', 'code', 'accessCode', 'isActive', 'status', 'nextTicketNumber'];
+  }
+
+  get validPropertiesForUpdate() {
+    return ['name', 'code', 'accessCode', 'isActive', 'status', 'nextTicketNumber'];
   }
 
   async validateForCreation(data, options) {
@@ -67,10 +71,6 @@ export default class ClientService extends ModelService {
       return 'El código de acceso del cliente ya existe';
 
     return await super.validateForCreation(data, options);
-  }
-
-  get validPropertiesForUpdate() {
-    return ['name', 'code', 'accessCode', 'isActive', 'status'];
   }
 
   async validateForUpdate(data, options) {
@@ -121,5 +121,22 @@ export default class ClientService extends ModelService {
 
     const globalOptions = { session: options?.session };
     return await this.updateById(client.id, data, globalOptions);
+  }
+
+  async validateAccessCode(clientId, accessCode, options) {
+    if (!clientId)
+      throw new Error('El ID del cliente es obligatorio');
+
+    if (!accessCode)
+      throw new Error('El código de acceso es obligatorio');
+
+    const client = await this.getById(clientId, options);
+    if (!client)
+      throw new Error('Cliente no encontrado');
+
+    if (!client.isActive || client.status !== 'active')
+      return false;
+
+    return client.accessCode === accessCode;
   }
 }

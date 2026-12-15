@@ -1,13 +1,16 @@
 import { useState, useEffect, useCallback } from 'react';
 import Calendar from '../components/Calendar.jsx';
 import ShiftDialog from '../components/ShiftDialog.jsx';
-import { getShifts, deleteShift, restoreShift } from '../services/shift.service.js';
-import usePermissions from '../states/usePermissions.jsx';
-import useToast from '../states/useToast.jsx';
+import useShift from '../services/useShift';
+import usePermissions from '../contexts/usePermissions';
+import useToast from '../contexts/useToast';
 import SwitchField from '../components/fields/SwitchField.jsx';
+import useDataNotifications from '../services/useDataNotifications.jsx';
 
 export default function ShiftsPage() {
+  const { addMessage, addError } = useToast();
   const { hasPermission } = usePermissions();
+  const { getShifts, deleteShift, restoreShift } = useShift();
   const [shifts, setShifts] = useState([]);
   const [firstDate, setFirstDate] = useState(null);
   const [lastDate, setLastDate] = useState(null);
@@ -15,7 +18,7 @@ export default function ShiftsPage() {
   const [openShiftDialog, setOpenShiftDialog] = useState(false);
   const [shiftDialogUuid, setShiftDialogUuid] = useState(null);
   const [shiftDialogStart, setShiftDialogStart] = useState(null);
-  const { addMessage, addError } = useToast();
+  const { subscribe } = useDataNotifications();
 
   const load = useCallback(async () => {
     if (!firstDate || !lastDate)
@@ -31,9 +34,16 @@ export default function ShiftsPage() {
 
     const shifts = await getShifts({ query });
     setShifts(shifts);
-  }, [firstDate, lastDate, includeDeleted]);
+  }, [firstDate, lastDate, includeDeleted, getShifts]);
 
-  useEffect(() => { load(); }, [load]);
+  useEffect(() => {
+    function reload() {
+      load();
+    }
+    reload();
+  }, [load]);
+  
+  useEffect(() => subscribe('shifts', load), [subscribe, load]);
 
   const events = useMemo(() => {
     return shifts.map(shift => ({
@@ -75,7 +85,7 @@ export default function ShiftsPage() {
       addMessage('Turno restaurado correctamente');
       load();
     } catch (error) {
-      addError('Error al restaurar el turno: ' + (error.data?.message || error.message || error.data?.error));
+      addError('Error al restaurar el turno: ' + (error.data?.message || error.data?.error || error.message));
       console.error('Error al restaurar el turno:', error);
     }
   }

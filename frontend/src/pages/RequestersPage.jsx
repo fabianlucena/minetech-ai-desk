@@ -1,21 +1,24 @@
 import { useState, useEffect, useMemo, useCallback } from 'react';
 import Grid from '../components/Grid.jsx';
-import useToast from '../states/useToast.jsx';
-import usePermissions from '../states/usePermissions.jsx';
+import useToast from '../contexts/useToast';
+import usePermissions from '../contexts/usePermissions';
 import { formatDate } from '../utils/datetime.js';
-import { getRequesters, unbanRequester, deleteRequester, restoreRequester } from '../services/requester.service.js';
+import useRequester from '../services/useRequester';
 import SwitchField from '../components/fields/SwitchField.jsx';
 import { BanIcon, UnbanIcon } from '../components/icons';
 import { GridActionsCellItem } from '@mui/x-data-grid';
 import ConfirmDialog from '../components/dialogs/ConfirmDialog.jsx';
 import BanRequesterDialog from '../components/BanRequesterDialog.jsx';
+import useDataNotifications from '../services/useDataNotifications.jsx';
 
 export default function RequestersPage() {
   const { hasPermission } = usePermissions();
   const { addMessage, addError } = useToast();
+  const { getRequesters, deleteRequester, restoreRequester, unbanRequester } = useRequester();
   const [data, setData] = useState([]);
   const [includeDeleted, setIncludeDeleted] = useState(false);
   const [banDialog, setBanDialog] = useState({});
+  const { subscribe } = useDataNotifications();
   const [confirmDialog, setConfirmDialog] = useState({
     open: false,
     onClose: () => setConfirmDialog(prev => ({ ...prev, open: false })),
@@ -37,7 +40,7 @@ export default function RequestersPage() {
         field: 'client.name',
         headerName: 'Cliente',
         flex: 1,
-        renderCell: ({row}) => row.client?.name || 'N/A',
+        renderCell: ({row}) => row.client?.name || 'N/D',
       },
       {
         field: 'bannedAt',
@@ -69,11 +72,16 @@ export default function RequestersPage() {
       addError('Error al obtener los solicitantes');
       console.error('Error al obtener los solicitantes:', error);
     }
-  }, [includeDeleted, addError]);
+  }, [includeDeleted, addError, getRequesters]);
 
   useEffect(() => {
-    load();
+    function reload() {
+      load();
+    }
+    reload();
   }, [load]);
+  
+  useEffect(() => subscribe('requesters', load), [subscribe, load]);
 
   function handleBan(requester) {
     setBanDialog({ open: true, requester });

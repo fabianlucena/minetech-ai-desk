@@ -3,14 +3,16 @@ import { useNavigate } from 'react-router-dom';
 import Form from '../components/Form';
 import { TextField, PasswordField } from '../components/fields';
 import Button from '../components/buttons/Button.jsx';
-import { loginService } from '../services/login.service.js';
-import { getOAuth2ProvidersService } from '../services/oauth2provider.service';
-import useGlobal from '../states/useGlobal.jsx';
-import useToast from '../states/useToast.jsx';
+import useOAuth2provider from '../services/useOAuth2Provider';
+import useGlobal from '../contexts/useGlobal.jsx';
+import useLogin from '../services/useLogin';
+import useToast from '../contexts/useToast';
 
 export default function LoginPage() {
   const { updateSession } = useGlobal();
   const { addInfo, addError } = useToast();
+  const { login } = useLogin();
+  const { getOAuth2Providers } = useOAuth2provider();
   const [providers, setProviders] = useState([]);
   const navigate = useNavigate();
   const [disabled, setDisabled] = useState(false);
@@ -22,7 +24,7 @@ export default function LoginPage() {
   async function onSubmit() {
     setDisabled(true);
     try {
-      const response = await loginService(data);
+      const response = await login(data);
       updateSession({
         user: response.user ?? null,
         roles: response.roles ?? null,
@@ -32,19 +34,19 @@ export default function LoginPage() {
       addInfo('Sesión iniciada correctamente');
     } catch (error) {
       console.error('Error al iniciar sesión:', error);
-      addError('Error al iniciar sesión: ' + (error.data?.message || error.message || error.data?.error));
+      addError('Error al iniciar sesión: ' + (error.data?.message || error.data?.error || error.message));
     }
     setDisabled(false);
   }
   
   useEffect(() => {
-    getOAuth2ProvidersService()
+    getOAuth2Providers()
       .then(setProviders)
       .catch(error => {
         console.error('Error al obtener los proveedores de OAuth2:', error);
-        addError('Error al obtener los proveedores de autorización: ' + (error.data?.message || error.message || error.data?.error || error.error || 'Error desconocido'));
+        addError('Error al obtener los proveedores de autorización: ' + (error.data?.message || error.data?.error || error.message || error.error || 'Error desconocido'));
       });
-  }, [addError]);
+  }, [addError, getOAuth2Providers]);
 
   return <Form
     title="Ingresar"
@@ -54,6 +56,7 @@ export default function LoginPage() {
     onSubmit={onSubmit}
     onCancel={() => navigate('/')}
     submitConfirmEnabled={false}
+    cancelConfirmEnabled={false}
     sx={{
       maxWidth: 400,
       margin: "auto",

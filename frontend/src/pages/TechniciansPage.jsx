@@ -1,19 +1,22 @@
 import { useState, useEffect, useMemo, useCallback } from 'react';
 import Grid from '../components/Grid.jsx';
-import useToast from '../states/useToast.jsx';
-import usePermissions from '../states/usePermissions.jsx';
+import useToast from '../contexts/useToast';
+import usePermissions from '../contexts/usePermissions';
 import { formatDate } from '../utils/datetime.js';
 import Chip from '../components/Chip.jsx';
-import { getTechnicians, deleteTechnician, restoreTechnician } from '../services/technician.service.js';
+import useTechnician from '../services/useTechnician';
 import SwitchField from '../components/fields/SwitchField.jsx';
 import { getLighterColor } from '../utils/color.js';
+import useDataNotifications from '../services/useDataNotifications.jsx';
 
 export default function TechniciansPage() {
   const { hasPermission } = usePermissions();
   const { addMessage, addError } = useToast();
+  const { getTechnicians, deleteTechnician, restoreTechnician } = useTechnician();
   const [data, setData] = useState([]);
   const [includeDeleted, setIncludeDeleted] = useState(false);
   const [rowColors, setRowColors] = useState({});
+  const { subscribe } = useDataNotifications();
 
   const columns = useMemo(() => {
     const baseColumns = [
@@ -35,7 +38,7 @@ export default function TechniciansPage() {
       {
         field: 'isActive',
         headerName: 'Activo',
-        renderCell: ({value}) => value ? '✔️' : '❌',
+        renderCell: ({value}) => value ? '🟢' : '🔴',
       },
     ];
 
@@ -70,7 +73,16 @@ export default function TechniciansPage() {
       addError('Error al obtener los técnicos');
       console.error('Error al obtener los técnicos:', error);
     }
-  }, [includeDeleted, addError]);
+  }, [includeDeleted, addError, getTechnicians]);
+
+  useEffect(() => {
+    function reload() {
+      load();
+    }
+    reload();
+  }, [load]);
+
+  useEffect(() => subscribe('technicians', load), [subscribe, load]);
 
   async function deleteTechnicianHandler({ uuid }) {
     try {
@@ -93,10 +105,6 @@ export default function TechniciansPage() {
       console.error('Error al restaurar el técnico:', error);
     }
   }
-
-  useEffect(() => {
-    load();
-  }, [load]);
 
   return <Grid
     title="Técnicos"

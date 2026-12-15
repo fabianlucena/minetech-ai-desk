@@ -2,8 +2,8 @@ import { useState, useEffect, useCallback } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import Form from '../components/Form.jsx';
 import { TextField, SwitchField, PasswordField, ChippedCheckboxSelectField } from '../components/fields/index.jsx';
-import useToast from '../states/useToast.jsx';
-import { getUser, getRoles, updateUser, createUser } from '../services/user.service.js';
+import useToast from '../contexts/useToast';
+import useUser from '../services/useUser';
 
 const defaultData = {
   username: '',
@@ -18,25 +18,20 @@ export default function UserPage() {
   const navigate = useNavigate();
   const { uuid } = useParams();
   const { addInfo, addError } = useToast();
+  const { getUser, getRoles, updateUser, createUser } = useUser();
   const [disabled, setDisabled] = useState(false);
   const [data, setData] = useState({...defaultData});
   const [unchangedData, setUnchangedData] = useState({...defaultData});
   const [roles, setRoles] = useState([]);
-  
-  const [formConfig, setFormConfig] = useState({
-    title: 'Crear nuevo usuario',
-    description: 'Ingrese los datos del nuevo usuario',
-    disabledMessage: 'Creando usuario...',
-  });
 
   const loadRoles = useCallback(async () => {
     try {
       setRoles(await getRoles());
     } catch (error) {
-      addError('Error al obtener los roles: ' + (error.data?.message || error.message || error.data?.error));
+      addError('Error al obtener los roles: ' + (error.data?.message || error.data?.error || error.message));
       console.error('Error al obtener los roles:', error);
     }
-  }, [addError]);
+  }, [addError, getRoles]);
 
   const load = useCallback(async () => {
     try {
@@ -52,26 +47,16 @@ export default function UserPage() {
       addError('Error al obtener el usuario');
       console.error('Error al obtener el usuario:', error);
     }
-  }, [uuid, addError]);
+  }, [uuid, addError, getUser]);
 
   useEffect(() => {
-    loadRoles();
+    function _loadRoles() { loadRoles(); }
+    function _load() { load(); }
+    
+    _loadRoles();
 
-    if (uuid) {
-      setFormConfig({
-        title: 'Editar usuario',
-        description: 'Modifique los datos del usuario',
-        disabledMessage: 'Actualizando usuario...',
-      });
-
-      load();
-    } else {
-      setFormConfig({
-        title: 'Crear nuevo usuario',
-        description: 'Por favor, ingrese los datos del nuevo usuario',
-        disabledMessage: 'Creando usuario...',
-      });
-    }
+    if (uuid)
+      _load();
   }, [uuid, load, loadRoles]);
 
   async function onSubmit() {
@@ -97,10 +82,10 @@ export default function UserPage() {
     } catch (error) {
       if (uuid) {
         console.error('Error al actualizar usuario:', error);
-        addError('Error al actualizar usuario: ' + (error.data?.message || error.message || error.data?.error));
+        addError('Error al actualizar usuario: ' + (error.data?.message || error.data?.error || error.message));
       } else {
         console.error('Error al crear usuario:', error);
-        addError('Error al crear usuario: ' + (error.data?.message || error.message || error.data?.error));
+        addError('Error al crear usuario: ' + (error.data?.message || error.data?.error || error.message));
       }
     }
     setDisabled(false);
@@ -120,7 +105,16 @@ export default function UserPage() {
     onCancelGoBack={true}
     validationError={getValidationError()}
     unchangedData={JSON.stringify(data) === JSON.stringify(unchangedData)}
-    {...formConfig}
+    {...(uuid ? {
+        title: 'Editar usuario',
+        description: 'Modifique los datos del usuario',
+        disabledMessage: 'Actualizando usuario...',
+      } : {
+        title: 'Crear nuevo usuario',
+        description: 'Por favor, ingrese los datos del nuevo usuario',
+        disabledMessage: 'Creando usuario...',
+      })
+    }
   >
     <SwitchField
       label="Activo"
