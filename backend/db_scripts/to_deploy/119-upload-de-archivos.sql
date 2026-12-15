@@ -30,6 +30,22 @@ insert into auth.permissions_x_roles (
   )
 on conflict (permission_id, role_id) do nothing;
 
+insert into auth.roles_includes (
+  role_id, include_id,
+  created_at, created_by_id,
+  deleted_at, deleted_by_id
+) select
+    admin.id, i.id,
+    now(), system.id,
+    null, null
+  from auth.roles i
+  join auth.users system on system.username = 'system'
+  join auth.roles admin on admin.name = 'admin'
+  where i.name in(
+    'technician'
+  )
+on conflict (role_id, include_id) do nothing;
+
 create table if not exists ia_desk.rag_documents (
     id bigserial primary key,
     uuid uuid not null default gen_random_uuid(),
