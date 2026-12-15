@@ -230,7 +230,12 @@ export default class RequesterService extends ModelService {
 
     if (!requester.authState || requester.authState === 'initiating') {
       await this.replyMessageBySystem(
-        'Bienvenido a MineTech.\nPor favor, ingrese su código de cliente para continuar.',
+        '🛡️ *Soporte inteligente de MineTech*\n\nBienvenido\nA continuación solicitaremos sus datos de identificación.',
+        message,
+        options
+      );
+      await this.replyMessageBySystem(
+        '👤 *Código de Cliente*\n\nPor favor, ingrese su código de cliente para continuar.',
         message,
         options
       );
@@ -243,7 +248,7 @@ export default class RequesterService extends ModelService {
       if (!clientCode) {
         logger.warn(`⚠️ Se recibió un código de cliente inválido (requesterId=${requester.id}, phone=${requester.phone}, code=${clientCode})`);
         await this.replyMessageBySystem(
-          'Por favor, ingrese su código de cliente en un mensaje de texto.',
+          '👤 *Código de Cliente*\n\nPor favor, ingrese su código de cliente en un mensaje de texto.',
           message,
           options
         );
@@ -260,7 +265,7 @@ export default class RequesterService extends ModelService {
           const failedAuthBlockedMilliseconds = await this.getFailedAuthBlockedMilliseconds();
           const waitUntil = new Date(Date.now() + failedAuthBlockedMilliseconds).toLocaleString();
           await this.replyMessageBySystem(
-            `Se ha excedido el número máximo de intentos fallidos. Su cuenta ha sido temporalmente bloqueada, debes esperar hasta ${waitUntil} antes de intentarlo nuevamente.`,
+            `❌ Se ha excedido el número máximo de intentos fallidos. Su cuenta ha sido temporalmente bloqueada, debes esperar hasta ${waitUntil} antes de intentarlo nuevamente.`,
             message,
             options
           );
@@ -273,13 +278,13 @@ export default class RequesterService extends ModelService {
 
         let messageText;
         if (!client) {
-          messageText = `El código de cliente ingresado no es válido. Por favor, inténtalo de nuevo, quedan ${maxFailedAuthAttempts - failedAuthAttempts} intentos.`;
+          messageText = `👤 *Código de Cliente*\n\nEl código de cliente ingresado no es válido. Por favor, inténtalo de nuevo, quedan ${maxFailedAuthAttempts - failedAuthAttempts} intentos.`;
         } else if (!client.isActive) {
-          messageText = `El cliente asociado al código ingresado no está habilitado para recibir soporte. Por favor, inténtalo de nuevo, quedan ${maxFailedAuthAttempts - failedAuthAttempts} intentos.`;
+          messageText = `👤 *Código de Cliente*\n\nEl cliente asociado al código ingresado no está habilitado para recibir soporte. Por favor, inténtalo de nuevo, con un código distinto. Quedan ${maxFailedAuthAttempts - failedAuthAttempts} intentos.`;
         } else if (client.status !== 'active') {
-          messageText = `El cliente asociado al código ingresado se encuentra en estado "${clientStatusName(client.status)}" y no puede recibir soporte. Por favor, inténtalo de nuevo, quedan ${maxFailedAuthAttempts - failedAuthAttempts} intentos.`;
+          messageText = `👤 *Código de Cliente*\n\nEl cliente asociado al código ingresado se encuentra en estado "${clientStatusName(client.status)}" y no puede recibir soporte. Por favor, inténtalo de nuevo, con un código distinto. Quedan ${maxFailedAuthAttempts - failedAuthAttempts} intentos.`;
         } else {
-          messageText = `El código de cliente ingresado no es válido. Por favor, inténtalo de nuevo, quedan ${maxFailedAuthAttempts - failedAuthAttempts} intentos.`;
+          messageText = `👤 *Código de Cliente*\n\nEl código de cliente ingresado no es válido. Por favor, inténtalo de nuevo, quedan ${maxFailedAuthAttempts - failedAuthAttempts} intentos.`;
         }
 
         await this.replyMessageBySystem(
@@ -295,7 +300,7 @@ export default class RequesterService extends ModelService {
       }
 
       await this.replyMessageBySystem(
-        'Código de cliente recibido.\nAhora ingrese su código de acceso.',
+        `🔑 *Código de Acceso*\n\nCódigo de cliente recibido correctamente: ${client.code}.\n\nAhora introduce tu código de acceso.`,
         message,
         options
       );
@@ -318,7 +323,7 @@ export default class RequesterService extends ModelService {
       if (!accessCode) {
         logger.warn(`⚠️ Se recibió un código de acceso inválido (requesterId=${requester.id}, phone=${requester.phone}`);
         await this.replyMessageBySystem(
-          'Por favor, ingrese su código de acceso en un mensaje de texto.',
+          '🔑 *Código de Acceso*\n\nPor favor, ingrese su código de acceso en un mensaje de texto.',
           message,
           options
         );
@@ -335,7 +340,7 @@ export default class RequesterService extends ModelService {
           const failedAuthBlockedMilliseconds = await this.getFailedAuthBlockedMilliseconds();
           const waitUntil = new Date(Date.now() + failedAuthBlockedMilliseconds).toLocaleString();
           await this.replyMessageBySystem(
-            `Se ha excedido el número máximo de intentos fallidos. Su cuenta ha sido temporalmente bloqueada, debes esperar hasta ${waitUntil} antes de intentarlo nuevamente.`,
+            `❌ Se ha excedido el número máximo de intentos fallidos. Su cuenta ha sido temporalmente bloqueada, debes esperar hasta ${waitUntil} antes de intentarlo nuevamente.`,
             message,
             options
           );
@@ -347,7 +352,7 @@ export default class RequesterService extends ModelService {
         }
 
         await this.replyMessageBySystem(
-          `El código de acceso ingresado no es válido. Por favor, inténtalo de nuevo, quedan ${maxFailedAuthAttempts - failedAuthAttempts} intentos.`,
+          `🔑 *Código de Acceso*\n\nEl código de acceso ingresado no es válido. Por favor, inténtalo de nuevo, quedan ${maxFailedAuthAttempts - failedAuthAttempts} intentos.`,
           message,
           options
         );
@@ -360,7 +365,7 @@ export default class RequesterService extends ModelService {
 
       const authenticationExpirationMilliseconds = await this.getAuthenticationExpirationMilliseconds();
       await this.replyMessageBySystem(
-        'Código de acceso válido.\nAhora puedes enviar tus consultas.',
+        '✅ *Acceso Autorizado*\n\nCódigo de acceso válido.\nAhora puedes enviar tus consultas.',
         message,
         options
       );
@@ -375,7 +380,7 @@ export default class RequesterService extends ModelService {
     }
 
     await this.replyMessageBySystem(
-      'No entiendo el mensaje.\nPor favor, ingrese su código de cliente para continuar.',
+      '❌ *No entiendo el mensaje*\n\nPor favor, ingrese su código de cliente para continuar.',
       message,
       options
     );
