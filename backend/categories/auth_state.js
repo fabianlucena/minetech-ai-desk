@@ -1,4 +1,4 @@
-export const authStatus = [
+export const authStates = [
   {
     value: 'initiating',
     name: 'Iniciando',
@@ -26,4 +26,4 @@ export const authStatus = [
   },
 ];
 
-export const authStatusValues = authStatus.map(s => s.value);
+export const authStateValues = authStates.map(s => s.value);

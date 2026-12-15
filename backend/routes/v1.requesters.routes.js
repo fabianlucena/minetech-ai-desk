@@ -4,6 +4,7 @@ import checkPermissionMiddleware from '../middlewares/check_permission_middlewar
 
 const router = Router();
 
+router.get('/auth-states', checkPermissionMiddleware('requesters.list'), (...args) => getDependency('requesterController').getAuthStates(...args));
 router.get('/', checkPermissionMiddleware('requesters.list'), (...args) => getDependency('requesterController').getList(...args));
 router.get('/:uuid', checkPermissionMiddleware('requesters.read'), (...args) => getDependency('requesterController').getByUuid(...args));
 router.post('/', checkPermissionMiddleware('requesters.create'), (...args) => getDependency('requesterController').create(...args));

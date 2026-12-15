@@ -23,5 +23,6 @@ export class RequesterDTO {
     this.bannedAt = requester.bannedAt;
     this.bannedBy = requester.bannedBy ? new UserMinDTO(requester.bannedBy) : null;
     this.banReason = requester.banReason;
+    this.authState = requester.authState;
   }
 }

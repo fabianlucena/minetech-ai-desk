@@ -10,11 +10,13 @@ import { GridActionsCellItem } from '@mui/x-data-grid';
 import ConfirmDialog from '../components/dialogs/ConfirmDialog.jsx';
 import BanRequesterDialog from '../components/BanRequesterDialog.jsx';
 import useDataNotifications from '../services/useDataNotifications.jsx';
+import Chip from '../components/Chip.jsx';
 
 export default function RequestersPage() {
   const { hasPermission } = usePermissions();
   const { addMessage, addError } = useToast();
-  const { getRequesters, deleteRequester, restoreRequester, unbanRequester } = useRequester();
+  const { getRequesters, deleteRequester, restoreRequester, unbanRequester, getAuthStates } = useRequester();
+  const [authStates, setAuthStates] = useState([]);
   const [data, setData] = useState([]);
   const [includeDeleted, setIncludeDeleted] = useState(false);
   const [banDialog, setBanDialog] = useState({});
@@ -23,6 +25,21 @@ export default function RequestersPage() {
     open: false,
     onClose: () => setConfirmDialog(prev => ({ ...prev, open: false })),
   });
+  
+  const getAuthState = useCallback(
+    value => authStates.find(s => s.value === value),
+    [authStates]
+  );
+
+  const getAuthStateName = useCallback(
+    value => getAuthState(value)?.name,
+    [getAuthState]
+  );
+
+  const getAuthStateDetail = useCallback(
+    value => getAuthState(value)?.detail,
+    [getAuthState]
+  );
 
   const columns = useMemo(() => {
     const baseColumns = [
@@ -40,7 +57,17 @@ export default function RequestersPage() {
         field: 'client.name',
         headerName: 'Cliente',
         flex: 1,
-        renderCell: ({row}) => row.client?.name || 'N/D',
+        renderCell: ({row}) => row.client?.name || '',
+      },
+      {
+        field: 'authState',
+        headerName: 'Autenticación',
+        flex: 1,
+        renderCell: ({row}) => row.authState && 
+          <Chip
+            label={getAuthStateName(row.authState) || row.authState}
+            title={getAuthStateDetail(row.authState) || row.authState}
+          />,
       },
       {
         field: 'bannedAt',
@@ -57,7 +84,17 @@ export default function RequestersPage() {
     ];
 
     return baseColumns.filter(col => !col.condition || col.condition());
-  }, [includeDeleted]);
+  }, [includeDeleted, getAuthStateName, getAuthStateDetail]);
+
+  const loadAuthStates = useCallback(async () => {
+    try {
+      const authStates = await getAuthStates();
+      setAuthStates(authStates);
+    } catch (error) {
+      addError('Error al obtener los estados de autenticación de los solicitantes');
+      console.error('Error al obtener los estados de autenticación de los solicitantes:', error);
+    }
+  }, [addError, getAuthStates]);
 
   const load = useCallback(async () => {
     try {
@@ -75,11 +112,16 @@ export default function RequestersPage() {
   }, [includeDeleted, addError, getRequesters]);
 
   useEffect(() => {
+    const _loadAuthStates = () => {
+      loadAuthStates();
+    }
+    _loadAuthStates();
+
     function reload() {
       load();
     }
     reload();
-  }, [load]);
+  }, [load, loadAuthStates]);
   
   useEffect(() => subscribe('requesters', load), [subscribe, load]);
 

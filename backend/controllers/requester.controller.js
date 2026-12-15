@@ -1,5 +1,6 @@
 import getDependency from '../dependency.js';
 import { RequesterDTO } from '../dto/requester.dto.js';
+import { authStates } from '../categories/auth_state.js';
 
 export async function getList(req, res) {
   const requesterService = getDependency('requesterService');
@@ -73,4 +74,8 @@ export async function unbanByUuid(req, res) {
     { session: req.session }
   );
   res.status(204).end();
+}
+
+export async function getAuthStates(req, res) {
+  res.json(authStates);
 }
