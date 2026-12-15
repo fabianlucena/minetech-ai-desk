@@ -7,7 +7,7 @@ export const authStatus = [
   {
     value: 'waiting_client_code',
     name: 'Esperando código de cliente',
-    detail: 'El solicitante ha iniciado una comunicación, pero aún no ha ingresardo el código de cliente'
+    detail: 'El solicitante ha iniciado una comunicación, pero aún no ha ingresando el código de cliente'
   },
   {
     value: 'waiting_access_code',
