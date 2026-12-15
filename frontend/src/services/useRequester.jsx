@@ -25,6 +25,8 @@ export default function useRequester() {
   const restoreRequester = useCallback((uuid) => api.patchJson(`v1/requesters/${uuid}/restore`, { normalizeItem: normalizeRequester }), [api]);
   const banRequester = useCallback((uuid, data) => api.patchJson(`v1/requesters/${uuid}/ban`, { normalizeItem: normalizeRequester, body: data }), [api]);
   const unbanRequester = useCallback((uuid) => api.patchJson(`v1/requesters/${uuid}/unban`, { normalizeItem: normalizeRequester }), [api]);
+  const getAuthStates = useCallback(() => api.getJson('v1/requesters/auth-states'), [api]);
+  const restartAuthentication = useCallback((uuid) => api.patchJson(`v1/requesters/${uuid}/restart-authentication`, { normalizeItem: normalizeRequester }), [api]);
 
   return useMemo(() => ({
     normalizeRequester,
@@ -36,5 +38,18 @@ export default function useRequester() {
     restoreRequester,
     banRequester,
     unbanRequester,
-  }), [getRequesters, getRequester, createRequester, updateRequester, deleteRequester, restoreRequester, banRequester, unbanRequester]);
+    getAuthStates,
+    restartAuthentication,
+  }), [
+    getRequesters,
+    getRequester,
+    createRequester,
+    updateRequester,
+    deleteRequester,
+    restoreRequester,
+    banRequester,
+    unbanRequester,
+    getAuthStates,
+    restartAuthentication,
+  ]);
 }
