@@ -215,7 +215,7 @@ export default class RequesterService extends ModelService {
 
       await this.updateById(requester.id, {
         authState: 'waiting_client_code',
-        failedAuthAttempts: 0,
+        failedAuthAttempts: null,
         lastFailedAuthAttemptAt: null,
       }, options);
     }

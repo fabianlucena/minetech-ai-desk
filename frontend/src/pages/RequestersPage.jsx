@@ -70,6 +70,11 @@ export default function RequestersPage() {
           />,
       },
       {
+        field: 'failedAuthAttempts',
+        headerName: 'Intentos fallidos',
+        width: 150,
+      },
+      {
         field: 'bannedAt',
         headerName: 'Baneado',
         renderCell: ({value}) => !value ? '🟢' : '🚫',

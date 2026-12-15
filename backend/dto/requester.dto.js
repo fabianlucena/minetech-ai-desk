@@ -24,5 +24,6 @@ export class RequesterDTO {
     this.bannedBy = requester.bannedBy ? new UserMinDTO(requester.bannedBy) : null;
     this.banReason = requester.banReason;
     this.authState = requester.authState;
+    this.failedAuthAttempts = requester.failedAuthAttempts;
   }
 }
