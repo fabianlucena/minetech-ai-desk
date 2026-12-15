@@ -76,6 +76,15 @@ export async function unbanByUuid(req, res) {
   res.status(204).end();
 }
 
+export async function restartAuthentication(req, res) {
+  const requesterService = getDependency('requesterService');
+  await requesterService.restartAuthenticationByUuid(
+    req.params.uuid,
+    { session: req.session }
+  );
+  res.status(204).end();
+}
+
 export async function getAuthStates(req, res) {
   res.json(authStates);
 }

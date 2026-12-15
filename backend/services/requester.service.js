@@ -123,6 +123,14 @@ export default class RequesterService extends ModelService {
     }, options);
   }
 
+  async restartAuthenticationByUuid(uuid, options) {
+    return await this.updateByUuid(uuid, {
+      authState: null,
+      failedAuthAttempts: null,
+      lastFailedAuthAttemptAt: null,
+    }, options);
+  }
+
   async sendMessage(requester, message) {
     return await this.whatsappController.enqueueWhatsAppMessage(message);
   }

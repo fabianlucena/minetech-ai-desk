@@ -13,5 +13,6 @@ router.delete('/:uuid', checkPermissionMiddleware('requesters.delete'), (...args
 router.patch('/:uuid/restore', checkPermissionMiddleware('requesters.restore'), (...args) => getDependency('requesterController').restoreByUuid(...args));
 router.patch('/:uuid/ban', checkPermissionMiddleware('requesters.ban', 'requesters.update'), (...args) => getDependency('requesterController').banByUuid(...args));
 router.patch('/:uuid/unban', checkPermissionMiddleware('requesters.unban', 'requesters.update'), (...args) => getDependency('requesterController').unbanByUuid(...args));
+router.patch('/:uuid/restart-authentication', checkPermissionMiddleware('requesters.update'), (...args) => getDependency('requesterController').restartAuthentication(...args));
 
 export default router;

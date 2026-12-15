@@ -5,7 +5,7 @@ import usePermissions from '../contexts/usePermissions';
 import { formatDate } from '../utils/datetime.js';
 import useRequester from '../services/useRequester';
 import SwitchField from '../components/fields/SwitchField.jsx';
-import { BanIcon, UnbanIcon } from '../components/icons';
+import { BanIcon, UnbanIcon, RestartAuthenticationIcon } from '../components/icons';
 import { GridActionsCellItem } from '@mui/x-data-grid';
 import ConfirmDialog from '../components/dialogs/ConfirmDialog.jsx';
 import BanRequesterDialog from '../components/BanRequesterDialog.jsx';
@@ -15,7 +15,7 @@ import Chip from '../components/Chip.jsx';
 export default function RequestersPage() {
   const { hasPermission } = usePermissions();
   const { addMessage, addError } = useToast();
-  const { getRequesters, deleteRequester, restoreRequester, unbanRequester, getAuthStates } = useRequester();
+  const { getRequesters, deleteRequester, restoreRequester, restartAuthentication, unbanRequester, getAuthStates } = useRequester();
   const [authStates, setAuthStates] = useState([]);
   const [data, setData] = useState([]);
   const [includeDeleted, setIncludeDeleted] = useState(false);
@@ -130,6 +130,29 @@ export default function RequestersPage() {
   
   useEffect(() => subscribe('requesters', load), [subscribe, load]);
 
+  function handleRestartAuthentication({ uuid }) {
+    setConfirmDialog(prev => ({
+      ...prev,
+      open: true,
+      title: 'Confirmar reinicio de autenticación',
+      message: '¿Está seguro de que desea reiniciar la autenticación de este solicitante? Se le pedirá que se autentique nuevamente.',
+      confirmText: 'Reiniciar autenticación',
+      cancelText: 'Cancelar',
+      onConfirm: () => handleRestartAuthenticationConfirmed(uuid),
+    }));
+  }
+
+  async function handleRestartAuthenticationConfirmed(uuid) {
+    try {
+      await restartAuthentication(uuid);
+      addMessage('Solicitante actualizado correctamente');
+      load();
+    } catch (error) {
+      addError('Error al actualizar el solicitante');
+      console.error('Error al actualizar el solicitante:', error);
+    }
+  }
+
   function handleBan(requester) {
     setBanDialog({ open: true, requester });
   }
@@ -203,6 +226,12 @@ export default function RequestersPage() {
         }
       </>}
       rowsActions={({row}) => [
+          hasPermission('requesters.update') && !row.deletedAt && !row.bannedAt && <GridActionsCellItem
+            key="ban"
+            icon={<RestartAuthenticationIcon />}
+            label="Banear"
+            onClick={() => handleRestartAuthentication(row)}
+          />,
           (hasPermission('requesters.ban') || hasPermission('requesters.update')) && !row.deletedAt && !row.bannedAt && <GridActionsCellItem
             key="ban"
             icon={<BanIcon />}

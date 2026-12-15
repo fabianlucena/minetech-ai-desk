@@ -21,8 +21,8 @@ export default (sequelize) => {
     bannedById: { field: 'banned_by_id', type: DataTypes.BIGINT, allowNull: true },
     banReason: { field: 'ban_reason', type: DataTypes.TEXT, allowNull: true },
     authenticatedAt: { field: 'authenticated_at', type: DataTypes.DATE, allowNull: true },
-    authState: { field: 'auth_state', type: DataTypes.ENUM(...authStateValues), allowNull: false, defaultValue: 'waiting_client_code' },
-    failedAuthAttempts : { field: 'failed_auth_attempts', type: DataTypes.INTEGER, allowNull: false, defaultValue: 0 },
+    authState: { field: 'auth_state', type: DataTypes.ENUM(...authStateValues), allowNull: true },
+    failedAuthAttempts : { field: 'failed_auth_attempts', type: DataTypes.INTEGER, allowNull: true },
     lastFailedAuthAttemptAt: { field: 'last_failed_auth_attempt_at', type: DataTypes.DATE, allowNull: true },
     authenticatedExpiresAt: { field: 'authentication_expires_at', type: DataTypes.DATE, allowNull: true },
   }, {
