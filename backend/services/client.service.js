@@ -24,6 +24,8 @@ export default class ClientService extends ModelService {
     if (!code)
       throw new Error('El código es obligatorio');
 
+    code = code.toLowerCase();
+
     return await this.getFirstOrDefault({ ...options, where: { code } });
   }
 
@@ -61,6 +63,9 @@ export default class ClientService extends ModelService {
     let existent = await this.getByName(data.name, { includeDeleted: true });
     if (existent)
       return 'El nombre del cliente ya existe';
+
+    data = { ...data };
+    data.code = data.code.toLowerCase();
 
     existent = await this.getByCode(data.code, { includeDeleted: true });
     if (existent)
@@ -108,6 +113,9 @@ export default class ClientService extends ModelService {
       }
     }
 
+    data = { ...data };
+    data.code = data.code.toLowerCase();
+
     return await super.validateForUpdate(data, options);
   }
 
@@ -137,6 +145,6 @@ export default class ClientService extends ModelService {
     if (!client.isActive || client.status !== 'active')
       return false;
 
-    return client.accessCode === accessCode;
+    return client.accessCode.toLowerCase() === accessCode.toLowerCase();
   }
 }

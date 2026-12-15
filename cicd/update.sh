@@ -1,4 +1,5 @@
 sudo su - deploy
+
 cd /opt/minetech-ai-desk
 git fetch --all --prune
 git checkout dev
