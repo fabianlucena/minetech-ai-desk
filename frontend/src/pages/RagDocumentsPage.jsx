@@ -172,7 +172,7 @@ export default function RagDocumentsPage() {
       }
     </Box>}
     itemActions={params => [
-      hasPermission('ragDocuments.reindex') && <ObjectAction
+      hasPermission('ragDocuments.reindex') && !params?.item?.deletedAt && <ObjectAction
         key="reindex"
         icon={<ReindexIcon color="primary" />}
         label="Reindexar"
