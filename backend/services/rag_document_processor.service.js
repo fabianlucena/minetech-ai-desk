@@ -3,6 +3,7 @@ import { getBufferFromPath } from '../utils/get_buffer_from_path.js';
 import { extractPdfPagesFromPath } from '../utils/pdf.js';
 import { buildChunksFromSegments } from '../utils/create_chunks.js';
 import { extractByPath } from '../utils/extract_by_path.js';
+import { putInPath } from '../utils/put_in_path.js';
 
 export default class RagDocumentProcessorService {
   static isInited = false;
@@ -17,6 +18,7 @@ export default class RagDocumentProcessorService {
       return;
     this.isInited = true;
 
+    this.config = getDependency('config');
     this.logger = getDependency('logger');
     this.ragDocumentService = getDependency('ragDocumentService');
     this.ragChunkService = getDependency('ragChunkService');
@@ -113,16 +115,20 @@ export default class RagDocumentProcessorService {
   }
 
   static async embed(text) {
-    const config = getDependency('config');
-    const response = await fetch(config.embed.url, {
-      method: config.embed.method,
-      headers: config.embed.headers,
-      body: JSON.stringify({
-        model: config.embed.model,
-        input: text,
-      }),
+    const body = {...this.config.embed.body};
+
+    if (this.config.embed.model) {
+      body.model = this.config.embed.model;
+    }
+
+    putInPath(body, this.config.embed.input || 'input', text);
+
+    const response = await fetch(this.config.embed.url, {
+      method: this.config.embed.method || 'POST',
+      headers: this.config.embed.headers,
+      body: JSON.stringify(body),
     });
     const data = await response.json();
-    return extractByPath(data, config.embed.data);
+    return extractByPath(data, this.config.embed.data);
   }
 }
