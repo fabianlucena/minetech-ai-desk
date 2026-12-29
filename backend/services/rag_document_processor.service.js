@@ -23,7 +23,7 @@ export default class RagDocumentProcessorService {
     this.dataNotificationService = getDependency('dataNotificationService');
 
     this.dataNotificationService.addListener(notification => {
-      if (notification.topic !== 'rag_documents')
+      if (notification.topic !== 'ragDocuments')
         return;
       
       this.exec();

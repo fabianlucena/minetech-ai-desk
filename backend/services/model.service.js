@@ -1,4 +1,5 @@
 import { getDependency } from '../dependency.js';
+import { toCamelCase } from '../utils/string.js';
 
 export default class ModelService {
   constructor({
@@ -23,7 +24,7 @@ export default class ModelService {
     this.useCreatedById = useCreatedById;
     this.isActivable = isActivable;
     this.topic = topic
-      || this.model.tableName //.substring(0, 1).toLowerCase() + this.model.name.substring(1)
+      || toCamelCase(this.model.tableName)
       || this.constructor.name.substring(0, 1).toLowerCase() + this.constructor.name.substring(1).replace(/Service$/, '');
   }
 
