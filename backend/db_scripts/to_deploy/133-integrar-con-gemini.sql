@@ -30,26 +30,39 @@ insert into auth.permissions_x_roles (
   )
 on conflict (permission_id, role_id) do nothing;
 
+do $$
+declare
+  v_type text;
+  v_typmod int;
+begin
+  select format_type(a.atttypid, a.atttypmod), a.atttypmod
+  into v_type, v_typmod
+  from pg_attribute a
+  join pg_class c on c.oid = a.attrelid
+  join pg_namespace n on n.oid = c.relnamespace
+  where n.nspname = 'ia_desk'
+    and c.relname = 'rag_chunks'
+    and a.attname = 'embedding'
+    and a.attnum > 0
+    and not a.attisdropped;
 
-create table if not exists ia_desk.rag_chunks (
-    id bigserial primary key,
-    uuid uuid not null default gen_random_uuid(),
+  if v_typmod = 768 then
+    return;
+  end if;
 
-    document_id bigint not null,
-    index int not null,
-    content text not null,
-    embedding vector(384),
-    metadata jsonb default '{}'::jsonb,
+  drop index if exists ia_desk.ix_ia_desk_rag_chunks_embedding_hnsw;
 
-    created_at timestamp not null default current_timestamp,
-    
-    constraint fk_ia_desk_rag_chunks_document_id foreign key (document_id)
-      references ia_desk.rag_documents(id) on delete cascade
-);
+  truncate table ia_desk.rag_chunks;
 
-create index if not exists ix_ia_desk_rag_chunks_embedding_hnsw
-  on ia_desk.rag_chunks
-  using hnsw (embedding vector_cosine_ops);
+  alter table ia_desk.rag_chunks
+    alter column embedding type public.vector(768);
 
-create index if not exists ix_ia_desk_rag_chunks_document_id
-  on ia_desk.rag_chunks (document_id);
+  create index ix_ia_desk_rag_chunks_embedding_hnsw
+    on ia_desk.rag_chunks
+    using hnsw (embedding vector_cosine_ops);
+end
+$$;
+
+update ia_desk.rag_documents
+  set status='pending'
+  where 1=1;
