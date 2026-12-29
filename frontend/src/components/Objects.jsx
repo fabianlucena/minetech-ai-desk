@@ -25,6 +25,7 @@ export default function Objects({
   deleteConfirmationMessage = '¿Está seguro de que desea eliminar este elemento?',
   getItemClassName,
   sx,
+  itemStyle,
   ...props
 }) {
   const navigate = useNavigate();
@@ -148,6 +149,7 @@ export default function Objects({
     </Box>}
     <ObjectsList
       items={items}
+      style={itemStyle}
       renderItem={renderItem}
       getItemId={(item) => item[itemIdName]}
       getItemClassName={(params) => {
@@ -167,12 +169,6 @@ export default function Objects({
         return className;
       }}
       itemActions={effectiveItemActions}
-      style={{
-        flex: 1,
-        display: 'flex',
-        flexDirection: 'column',
-        overflow: 'hidden',
-      }}
       sx={{
         '& .MuiDataGrid-actionsCell': {
           justifyContent: 'flex-start',
