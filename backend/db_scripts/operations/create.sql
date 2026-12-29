@@ -429,7 +429,7 @@ insert into auth.permissions (
     ('conversations.list'),('conversations.read'),('conversations.delete'),('conversations.restore'),('conversations.close'),('conversations.viewChat'),('conversations.chat'),
     ('conversationMessages.list'),('conversationMessages.read'),
     ('tickets.create'),('tickets.delete'),('tickets.update'),('tickets.list'),('tickets.read'),('tickets.restore'),
-    ('ragDocuments.create'),('ragDocuments.delete'),('ragDocuments.update'),('ragDocuments.list'),('ragDocuments.read'),('ragDocuments.restore'),('ragDocuments.download')
+    ('ragDocuments.create'),('ragDocuments.delete'),('ragDocuments.update'),('ragDocuments.list'),('ragDocuments.read'),('ragDocuments.restore'),('ragDocuments.download'),('ragDocuments.reindex')
   ) as p(name)
   join auth.users system on system.username = 'system'
 on conflict (name) do nothing;
@@ -461,6 +461,22 @@ insert into auth.permissions_x_roles (
   where p.name in(
     'conversations.list','conversations.read','conversations.chat','conversationMessages.read',
     'ragDocuments.create','ragDocuments.delete','ragDocuments.update','ragDocuments.list','ragDocuments.read','ragDocuments.restore','ragDocuments.download'
+  )
+on conflict (permission_id, role_id) do nothing;
+
+insert into auth.permissions_x_roles (
+  permission_id, role_id,
+  created_at, created_by_id,
+  deleted_at, deleted_by_id
+) select
+    p.id, r.id,
+    now(), system.id,
+    null, null
+  from auth.permissions p
+  join auth.users system on system.username = 'system'
+  join auth.roles r on r.name = 'admin'
+  where p.name in(
+    'ragDocuments.reindex'
   )
 on conflict (permission_id, role_id) do nothing;
 
@@ -878,7 +894,7 @@ create table if not exists ia_desk.rag_chunks (
     document_id bigint not null,
     index int not null,
     content text not null,
-    embedding vector(384),
+    embedding vector(768),
     metadata jsonb default '{}'::jsonb,
 
     created_at timestamp not null default current_timestamp,
