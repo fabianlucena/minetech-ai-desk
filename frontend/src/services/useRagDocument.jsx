@@ -24,6 +24,7 @@ export default function useRagDocument() {
   const restoreRagDocument = useCallback((uuid) => api.patchJson(`v1/rag-documents/${uuid}/restore`), [api]);
   const getRagDocumentsStatus = useCallback(() => api.getJson('v1/rag-documents/status'), [api]);
   const downloadRagDocument = useCallback((uuid, options) => api.download(`v1/rag-documents/${uuid}/download`, options), [api]);
+  const reindexRagDocument = useCallback((uuid, options) => api.postJson(`v1/rag-documents/${uuid}/reindex`, options), [api]);
 
   return useMemo(() => ({
     normalizeRagDocument,
@@ -35,6 +36,7 @@ export default function useRagDocument() {
     restoreRagDocument,
     getRagDocumentsStatus,
     downloadRagDocument,
+    reindexRagDocument,
   }), [
     getRagDocuments,
     getRagDocument,
@@ -44,5 +46,6 @@ export default function useRagDocument() {
     restoreRagDocument,
     getRagDocumentsStatus,
     downloadRagDocument,
+    reindexRagDocument,
   ]);
 }

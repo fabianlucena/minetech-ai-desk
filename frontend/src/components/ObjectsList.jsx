@@ -6,6 +6,7 @@ export default function ObjectsList({
   getItemClassName,
   renderItem,
   itemActions,
+  style,
 }) {
   return <Paper
     elevation={0}
@@ -25,6 +26,7 @@ export default function ObjectsList({
       overflowY: 'auto',
       justifyContent: 'space-evenly',
       alignItems: 'flex-start',
+      ...style,
     }}
   >
     {items.map((item, index) => <Box
@@ -53,6 +55,7 @@ export default function ObjectsList({
           gap: 1,
           justifyContent: 'space-evenly',
           marginTop: '0.5em',
+          ...style?.actions,
         }}
       >
         {(typeof itemActions === 'function' ? itemActions({item}) : itemActions).map((action, index) => <Box key={index}>

@@ -9,7 +9,7 @@ import { Typography, Box } from '@mui/material';
 import { DocumentIcon } from '../components/icons/index.jsx';
 import Chip from '../components/Chip.jsx';
 import { UploadButton } from '../components/buttons/index.jsx';
-import { DownloadIcon } from '../components/icons/index.jsx';
+import { DownloadIcon, ReindexIcon } from '../components/icons/index.jsx';
 import { useNavigate } from 'react-router-dom';
 import ObjectAction from '../components/ObjectAction.jsx';
 
@@ -27,7 +27,7 @@ export default function RagDocumentsPage() {
   const { hasPermission } = usePermissions();
   const { addMessage, addError } = useToast();
   const { subscribe } = useDataNotifications();
-  const { getRagDocuments, deleteRagDocument, restoreRagDocument, getRagDocumentsStatus, downloadRagDocument } = useRagDocument();
+  const { getRagDocuments, deleteRagDocument, restoreRagDocument, getRagDocumentsStatus, downloadRagDocument, reindexRagDocument } = useRagDocument();
   const [includeDeleted, setIncludeDeleted] = useState(false);
   const [paginationModel, setPaginationModel] = useState({ page: 0, pageSize: 20 });
   const [items, setItems] = useState([]);
@@ -100,6 +100,22 @@ export default function RagDocumentsPage() {
     }
   }, [restoreRagDocument, addMessage, addError, load]);
 
+  const reindexRagDocumentHandler = useCallback(async (item) => {
+    if (!item?.uuid) {
+      addError('No se proporcionó un UUID válido para reindexar el documento');
+      return;
+    }
+    
+    try {
+      await reindexRagDocument(item.uuid, { fileName: item.fileName });
+      addMessage('Reindexando documento...');
+      load();
+    } catch (error) {
+      addError('Error al reindexar el documento');
+      console.error('Error al reindexar el documento:', error);
+    }
+  }, [addMessage, addError, reindexRagDocument, load]);
+
   const downloadRagDocumentHandler = useCallback(async (item) => {
     if (!item?.uuid) {
       addError('No se proporcionó un UUID válido para descargar el documento');
@@ -118,6 +134,11 @@ export default function RagDocumentsPage() {
     title="Documentos RAG"
     items={items}
     itemCount={itemCount}
+    itemStyle={{
+      actions: {
+        justifyContent: 'flex-end',
+      },
+    }}
     renderItem={(item) => <Box
       onClick={() => hasPermission('ragDocuments.read') && navigate(`/rag-documents/${item.uuid}`)}
       title={item.fileName}
@@ -151,6 +172,12 @@ export default function RagDocumentsPage() {
       }
     </Box>}
     itemActions={params => [
+      hasPermission('ragDocuments.reindex') && !params?.item?.deletedAt && <ObjectAction
+        key="reindex"
+        icon={<ReindexIcon color="primary" />}
+        label="Reindexar"
+        onClick={() => reindexRagDocumentHandler(params?.item)}
+      />,
       hasPermission('ragDocuments.download') && <ObjectAction
         key="download"
         icon={<DownloadIcon color="primary" />}

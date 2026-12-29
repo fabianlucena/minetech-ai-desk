@@ -24,6 +24,7 @@ export { default as MessageSentIcon } from './message-sent.icon.jsx';
 export { default as MessageWaitingIcon } from './message-waiting.icon.jsx';
 export { default as MonthIcon } from './month.icon.jsx';
 export { default as PasswordIcon } from './password.icon.jsx';
+export { default as ReindexIcon } from './reindex.icon.jsx';
 export { default as RequesterIcon } from './requester.icon.jsx';
 export { default as RestartAuthenticationIcon } from './restartAuthentication.icon.jsx';
 export { default as RestoreIcon } from './restore.icon.jsx';

@@ -134,4 +134,18 @@ export default class RagDocumentService extends ModelService {
 
     return this.getFirstOrDefault({ ...options, where: { ...options?.where, checksum } });
   }
+
+  async reindexByUuid(uuid, options) {
+    if (!uuid)
+      throw new Error('No se ha proporcionado ningún UUID para reindexar el documento');
+
+    const document = await this.getByUuid(uuid, options);
+    if (!document)
+      throw new Error(`No se ha encontrado ningún documento con UUID ${uuid}`);
+
+    const ragChunkService = getDependency('ragChunkService');
+    await ragChunkService.deleteByDocumentId(document.id, options);
+
+    await this.updateByUuid(uuid, { status: 'pending', error: null }, options);
+  }
 }

@@ -25,4 +25,11 @@ export default class RagChunkService extends ModelService {
   get validPropertiesForUpdate() {
     return ['embedding', 'metadata'];
   }
+
+  async deleteByDocumentId(documentId, options) {
+    if (!documentId)
+      throw new Error('No se ha proporcionado ningún ID de documento para eliminar los fragmentos');
+
+    await this.deleteByWhere({ documentId }, options);
+  }
 }

@@ -103,3 +103,12 @@ export async function downloadByUuid(req, res) {
   res.setHeader('Content-Type', document.mimeType);
   res.sendFile(document.filePath);
 }
+
+export async function reindexByUuid(req, res) {
+  const ragDocumentService = getDependency('ragDocumentService');
+  await ragDocumentService.reindexByUuid(
+    req.params.uuid,
+    { session: req.session }
+  );
+  res.status(204).end();
+}
